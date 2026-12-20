@@ -6,17 +6,19 @@ Every concept file data/<slug>.json must have:
   - data/<slug>.gold.json covering exactly those responses, values in 1..5
   - data/<slug>.extracts.json covering exactly those responses, non-empty
 """
+
 import glob
 import json
 import os
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
 
+
 def concept_files():
-    return sorted(f for f in glob.glob(os.path.join(DATA, "*.json"))
-                  if ".gold." not in f and ".extracts." not in f)
+    return sorted(f for f in glob.glob(os.path.join(DATA, "*.json")) if ".gold." not in f and ".extracts." not in f)
+
 
 class TestDataset(unittest.TestCase):
     def test_concepts_exist(self):
@@ -48,6 +50,7 @@ class TestDataset(unittest.TestCase):
                 self.assertEqual(set(ext), keys)
                 for v in ext.values():
                     self.assertTrue(v.strip())
+
 
 if __name__ == "__main__":
     unittest.main()

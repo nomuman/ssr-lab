@@ -1,110 +1,53 @@
 ---
 name: semantic-similarity-rating
-description: Estimate 5-point Likert ratings (purchase intent, satisfaction) from free-text responses using Semantic Similarity Rating (SSR) — never ask an LLM for a number directly. Use when the user wants to run a synthetic consumer survey, test a product concept or price point, compare concepts, score open-ended survey/review text on a 1-5 scale, or reproduce the SSR method from Maier et al. (arXiv:2510.08338). Works with any LLM as the respondent; scoring runs locally with a bundled script (no API key).
+description: Compare the wording of free-text survey responses with written anchors for five levels of purchase intent or satisfaction. Use for concept and price comparisons or for checking how review text relates to star ratings.
 ---
 
-# Semantic Similarity Rating (SSR)
+# Semantic Similarity Rating
 
-Direct Likert elicitation fails *against human data*: asked "rate this
-1–5", LLMs cluster on safe middle answers (the paper measured
-distribution similarity of only 0.26 vs real consumers). SSR fixes this
-by separating *expression* from *measurement*.
-Honest caveat from our own control experiment (round 9): inside an
-all-synthetic loop — LLM personas, LLM-written responses, LLM-read gold
-labels — direct ratings were as accurate as SSR, sometimes better.
-SSR's documented advantage is matching *human* distributions; if your
-whole pipeline is synthetic and per-item accuracy is all you need,
-direct elicitation is simpler. SSR still gives you a per-item
-probability distribution instead of a single forced number.
+Use this when the input is text and you want to inspect which scale points it resembles. A polite refusal can score above 4 out of 5. Keep the original answers available during interpretation.
 
-1. The respondent (an LLM persona, or a real human) answers in **free text**.
-2. The text is embedded and compared by cosine similarity to **anchor
-   statements** written for each scale point.
-3. Similarities become a probability distribution over the scale
-   (`p(k) ∝ sim^10`); the expected value is the score.
+## Choose a scale
 
-Validated in the paper on 9,300 real consumers (KS similarity > 0.85,
-~90% of human test–retest reliability) and in the ssr-lab benchmark
-(6 concepts, 128 labelled responses; plus 1,000 real Japanese Amazon
-reviews, KS similarity 0.856).
+For a proposed purchase, specify the product, price and currency. Use `purchase_ja` or `purchase_en`. For post-purchase reviews, use `satisfaction_ja` or `satisfaction_en`. Each scale has five ordered levels.
 
-## Workflow
+For a synthetic price comparison, give each persona the same offer at both prices. Ask for a free-text reaction in each case. Label generated answers and keep them separate from observed responses. For real answers, remove identifying details before sharing text with an agent. Use anonymous IDs and groups in exports.
 
-### 1. Define the study
-- One concept, stated concretely (what it is, what it costs).
-- 2 price points if price sensitivity matters.
-- The scale: **purchase intent** (default) or **satisfaction** (for
-  post-purchase text such as reviews).
+## Prepare the input
 
-### 2. Build the panel
-- 10–12 personas per concept, genuinely diverse: age, segment, budget
-  sensitivity, category involvement.
-- Each persona answers **in character, in free text**, at each price.
-  Prompt them for an honest reaction in their own words — never for a
-  number. Expect realistic messiness: conditions, polite negations,
-  topic drift. That messiness is what SSR is for.
-- Real human free-text responses can be scored the same way (skip to 4).
+Use a JSON list of responses, or the lab format shown in [the example](assets/example_responses.json).
 
-### 3. Extract intents (recommended)
-For each response, write **one sentence** stating only the purchase
-intent, stripped of reasons and drift. Extraction was the best single
-method in the ssr-lab benchmark across diverse domains (MAE 0.593 vs
-0.717 for whole text). Keep the original text too — the ensemble uses both.
-
-### 4. Score
-Bundled script (local embeddings via fastembed, multilingual MPNet —
-no API key, nothing leaves the machine except the one-time model download):
-
-```bash
-uv run --with fastembed --with numpy python scripts/ssr_score.py responses.json \
-    --anchors purchase_ja --mode ensemble --out scores.json
+```json
+[
+  {"id": "p1-low", "group": "300", "text": "月300円なら試してみます。", "extract": "試すつもりです。"},
+  {"id": "p1-high", "group": "980", "text": "月980円なら契約は見送ります。", "extract": "契約しません。"}
+]
 ```
 
-- `--anchors`: `purchase_ja` / `purchase_en` / `satisfaction_ja` /
-  `satisfaction_en`, or a path to a custom anchors JSON
-  (`{"1": [...], ..., "5": [...]}`, 3–6 statements per point).
-- `--mode`: `whole` (no preparation), `extract`, or `ensemble`
-  (recommended when extracts exist: best accuracy/inversion balance).
-- Input formats: the lab format (`concept` / `prices` / `personas` /
-  `responses`) or a simple list of `{"id", "text", "extract"?, "group"?}`.
-  See `assets/example_responses.json`.
+Give each response a unique ID. For a lab dataset, the combination of persona and price identifies a response. An optional `extract` states the decision in a sentence. Keep conditions such as a free trial or a lower price.
 
-### 5. Report
-- Means by price and by segment; the score **distribution**, not just means.
-- The main objections and delights **in the respondents' own words** —
-  the qualitative text is at least as valuable as the numbers.
-- Apply the interpretation rules below. Always.
+## Run the scorer
 
-## Interpretation rules (from the ssr-lab benchmark — do not skip)
+From this skill directory, run the included example first. The first run retrieves the Python dependencies and the multilingual MPNet model. The scorer computes embeddings locally. The agent you use to prepare the input may have its own data handling settings.
 
-- **Relative comparisons only.** SSR scores compress at both ends
-  (a flat "absolutely not" lands ≈2.9; a rave ≈3.8). Use SSR to rank
-  concepts and compare prices, never as an absolute demand forecast.
-- **Calibration does not transfer across domains.** A linear correction
-  fitted on one product category mostly *hurt* accuracy on another.
-  Only calibrate with labelled data from the same domain, and say so.
-- **Extraction caveat:** extraction occasionally flips a single item
-  badly. For high-stakes reads, use `ensemble`, not `extract` alone.
-- **Sentence picking is a trap.** Scoring only the "most confident
-  sentence" of a response was the worst method tested. Never do it.
-- **On real review text, keep it simple.** Sentence-level scoring and
-  in-domain calibration — both promising on synthetic data — gained
-  little or nothing on 3,000 real reviews (round 8). Whole-text is the
-  robust default for long, messy human text.
-- **Bigger embedding models are not automatically better.** The bundled
-  MPNet default beat a much larger model on raw scores; the larger model
-  only caught up after calibration.
-- **Synthetic ≠ real.** Persona answers are LLM-generated. Present
-  results as a fast first-pass screen before real research — never as
-  measured consumer data, and never invent human validation that
-  did not happen.
+```sh
+uv run --with fastembed --with numpy python scripts/ssr_score.py assets/example_responses.json \
+  --anchors purchase_ja --mode ensemble --out scores.json
+```
 
-## Files
+Replace the example path with your JSON file. Use a separate file for `--out`. The command prints the group summaries. The output file also contains the IDs, groups, segment labels if present, scores, distribution weights (`pmf`) and actual mode for each response.
 
-- `scripts/ssr_score.py` — standalone scorer (whole / extract / ensemble)
-- `assets/anchors_purchase_intent_ja.json`, `assets/anchors_purchase_intent_en.json`
-- `assets/anchors_satisfaction_ja.json`, `assets/anchors_satisfaction_en.json`
-- `assets/example_responses.json` — worked example (Japanese, 3 personas × 2 prices)
+- `whole` scores each full answer. Start here for review text.
+- `extract` scores the short intent statement.
+- `ensemble` averages three distributions. It uses the full answer, the extract, and a sentence average weighted by each sentence’s largest weight. The exported score is the mean of that combined distribution.
+- For a missing or empty extract, the scorer uses the full answer and marks the row `whole (no extract)`.
 
-Full benchmark data, method comparisons, and failure log:
-https://github.com/nomuman/ssr-lab
+A custom `--anchors` file needs five keys, `"1"` through `"5"`, each containing a nonempty list of sentences. For each level, average the cosine similarities, apply a floor of 0.01 and raise the result to a positive exponent (`--temperature`, default 10). Divide each weight by their sum.
+
+## Explain the result
+
+Report the number of answers, mode, scale, average and distribution per group. Identify missing extracts, price reversals and examples where the score conflicts with the wording. A high weight measures similarity to a set of sentences. It does not estimate how many people will buy.
+
+In the [six-concept benchmark](https://github.com/nomuman/ssr-lab/blob/master/benchmark_results.json), extracts had the smallest mean absolute error against model-assigned labels (0.593), while the ensemble produced the fewest price inversions (9 of 64). In a [separate 152-item comparison](https://github.com/nomuman/ssr-lab/blob/master/validation/direct_vs_ssr_results.json), direct ratings were closer to those synthetic reference labels. Neither exercise measured actual purchases.
+
+For method choices and limitations, see the [experiment log](https://github.com/nomuman/ssr-lab/blob/master/REPORT.md) and the [original paper](https://arxiv.org/abs/2510.08338).

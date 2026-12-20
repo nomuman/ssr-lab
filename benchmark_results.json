@@ -1165,14 +1165,14 @@
  "methods": {
   "mpnet_v2_whole": {
    "mae": 0.717,
-   "spearman": 0.609,
+   "spearman": 0.604,
    "inversions": 13,
    "pairs": 64,
    "loo_cal_mae": 0.703
   },
   "mpnet_v2_extract": {
    "mae": 0.593,
-   "spearman": 0.734,
+   "spearman": 0.732,
    "inversions": 13,
    "pairs": 64,
    "loo_cal_mae": 0.593
@@ -1189,19 +1189,19 @@
   "frozen-bento-subscription": {
    "mpnet_v2_whole": {
     "mae": 0.763,
-    "spearman": 0.493,
+    "spearman": 0.517,
     "inversions": 3,
     "pairs": 10
    },
    "mpnet_v2_extract": {
     "mae": 0.384,
-    "spearman": 0.82,
+    "spearman": 0.868,
     "inversions": 2,
     "pairs": 10
    },
    "mpnet_ensemble": {
     "mae": 0.633,
-    "spearman": 0.768,
+    "spearman": 0.777,
     "inversions": 0,
     "pairs": 10
    }
@@ -1209,19 +1209,19 @@
   "language-app-premium": {
    "mpnet_v2_whole": {
     "mae": 0.701,
-    "spearman": 0.656,
+    "spearman": 0.696,
     "inversions": 0,
     "pairs": 10
    },
    "mpnet_v2_extract": {
     "mae": 0.776,
-    "spearman": 0.576,
+    "spearman": 0.542,
     "inversions": 1,
     "pairs": 10
    },
    "mpnet_ensemble": {
     "mae": 0.702,
-    "spearman": 0.645,
+    "spearman": 0.641,
     "inversions": 1,
     "pairs": 10
    }
@@ -1229,19 +1229,19 @@
   "protein-subscription": {
    "mpnet_v2_whole": {
     "mae": 0.66,
-    "spearman": 0.635,
+    "spearman": 0.593,
     "inversions": 4,
     "pairs": 10
    },
    "mpnet_v2_extract": {
     "mae": 0.54,
-    "spearman": 0.747,
+    "spearman": 0.766,
     "inversions": 3,
     "pairs": 10
    },
    "mpnet_ensemble": {
     "mae": 0.556,
-    "spearman": 0.743,
+    "spearman": 0.748,
     "inversions": 2,
     "pairs": 10
    }
@@ -1249,19 +1249,19 @@
   "smart-humidifier": {
    "mpnet_v2_whole": {
     "mae": 0.773,
-    "spearman": 0.373,
+    "spearman": 0.442,
     "inversions": 6,
     "pairs": 10
    },
    "mpnet_v2_extract": {
     "mae": 0.565,
-    "spearman": 0.517,
+    "spearman": 0.635,
     "inversions": 4,
     "pairs": 10
    },
    "mpnet_ensemble": {
     "mae": 0.675,
-    "spearman": 0.481,
+    "spearman": 0.588,
     "inversions": 5,
     "pairs": 10
    }
@@ -1269,19 +1269,19 @@
   "techo-ai-letter": {
    "mpnet_v2_whole": {
     "mae": 0.554,
-    "spearman": 0.849,
+    "spearman": 0.816,
     "inversions": 0,
     "pairs": 12
    },
    "mpnet_v2_extract": {
     "mae": 0.433,
-    "spearman": 0.9,
+    "spearman": 0.894,
     "inversions": 2,
     "pairs": 12
    },
    "mpnet_ensemble": {
     "mae": 0.459,
-    "spearman": 0.937,
+    "spearman": 0.905,
     "inversions": 0,
     "pairs": 12
    }
@@ -1289,19 +1289,19 @@
   "techo-handwriting": {
    "mpnet_v2_whole": {
     "mae": 0.857,
-    "spearman": 0.622,
+    "spearman": 0.729,
     "inversions": 0,
     "pairs": 12
    },
    "mpnet_v2_extract": {
     "mae": 0.841,
-    "spearman": 0.625,
+    "spearman": 0.656,
     "inversions": 1,
     "pairs": 12
    },
    "mpnet_ensemble": {
     "mae": 0.847,
-    "spearman": 0.755,
+    "spearman": 0.813,
     "inversions": 1,
     "pairs": 12
    }

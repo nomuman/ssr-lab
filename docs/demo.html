@@ -1,159 +1,218 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SSR デモ — 文章から購買意欲を測る</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
-  textarea { width: 100%; height: 6rem; font-size: 1rem; }
-  button { font-size: 1rem; padding: .5rem 1.2rem; margin: .5rem 0; cursor: pointer; }
-  .bar-row { display: flex; align-items: center; gap: .5rem; margin: .25rem 0; }
-  .bar-label { width: 3.5rem; text-align: right; }
-  .bar-track { flex: 1; background: #eee; height: 1.2rem; border-radius: 4px; overflow: hidden; }
-  .bar-fill { height: 100%; background: #4a7ddb; width: 0%; transition: width .3s; }
-  .bar-pct { width: 4rem; }
-  #status { color: #666; font-size: .9rem; }
-  .examples button { font-size: .85rem; padding: .3rem .6rem; margin-right: .3rem; }
-</style>
-</head>
-<body>
-<h1>SSR デモ</h1>
-<p>消費者の自由記述を貼ると、Semantic Similarity Rating (SSR) で
-「買いたい度合い」を5段階の確率分布に変換します。LLMに直接
-「1〜5で答えて」と聞く代わりに、文章の意味をアンカー文と比べる方法です。</p>
-<p id="status">モデルの読み込みを待っています…（初回は数十MBのダウンロードがあります）</p>
-
-<div class="examples">
-  例:
-  <button data-ex="月300円なら、まず試してみたいです。効果があれば続けます。">前向き</button>
-  <button data-ex="悪くないけど、お金を払ってまでは要らないかな。今のままで十分です。">消極的</button>
-  <button data-ex="絶対に買います。ずっとこういうのを探していました。">即決</button>
-</div>
-<textarea id="input" placeholder="例：月500円なら入ってもいいけど、980円は高いかな…"></textarea>
-<br>
-<button id="run" disabled>採点する</button>
-
-<div id="result" hidden>
-  <h2>結果</h2>
-  <div id="bars"></div>
-  <p>期待値スコア: <strong id="score"></strong> / 5</p>
-</div>
-
-<p style="font-size:.85rem;color:#666">
-このデモはブラウザ内で動く小型モデル（multilingual MiniLM）を使います。
-ssr-lab の推奨構成（MPNet）とはモデルが異なるため、数値は目安です。
-手法・検証データ・スキル版はこちら:
-<a href="https://github.com/nomuman/ssr-lab">nomuman/ssr-lab</a>
-</p>
-
-<script type="module">
-import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js';
-
-const ANCHORS = {
-  "1": [
-    "絶対に買いません。全く興味がありません。",
-    "お金を払う価値はないと思います。",
-    "論外です。利用するつもりは一切ありません。",
-    "この価格では高すぎて話になりません。絶対に払いません。",
-    "自分には全く必要ありません。1円も出したくありません。",
-    "考えられません。使う場面が思いつきません。"
-  ],
-  "2": [
-    "あまり魅力を感じません。たぶん買いません。",
-    "自分には合わない気がします。購入は見送ると思います。",
-    "この価格では高いと感じます。もっと安ければ考えるかもしれません。",
-    "良さそうですが、私は今のままで十分なので使いません。",
-    "興味はありますが、お金を払ってまでは要りません。",
-    "丁寧に考えましたが、やめておきます。たぶん利用しません。"
-  ],
-  "3": [
-    "どちらとも言えません。少し興味はありますが迷います。",
-    "まあまあです。様子を見て考えます。",
-    "内容次第です。まず試してみないと判断できません。",
-    "まずは無料で試してから決めたいです。",
-    "興味はありますが、今すぐお金を払うかは分かりません。",
-    "良い面もありますが、自分の使い方に合うか微妙です。"
-  ],
-  "4": [
-    "いいと思います。たぶん購入するでしょう。",
-    "気に入りました。買う可能性は高いです。",
-    "前向きに検討します。価格も妥当だと思います。",
-    "内容が良ければ、この価格でも払います。",
-    "試してみて良ければ続けたいです。前向きです。",
-    "自分の使い方に合っているので、申し込むと思います。"
-  ],
-  "5": [
-    "ぜひ使いたいです。お金を払ってでもすぐに始めたいです。",
-    "これは自分にぴったりだと思います。必ず購入します。",
-    "とても魅力的です。迷わず申し込みます。",
-    "この価格なら安いくらいです。即決します。",
-    "ずっとこういう機能を待っていました。絶対に使います。",
-    "文句なしに良いです。すぐに契約したいです。"
-  ]
-};
-const T = 10;
-const status = document.getElementById('status');
-const runBtn = document.getElementById('run');
-let extractor = null;
-let anchorVecs = null;
-
-function cosine(a, b) {
-  let s = 0;
-  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
-  return s; // vectors are L2-normalized by the pipeline
-}
-
-async function embed(text) {
-  const out = await extractor(text, { pooling: 'mean', normalize: true });
-  return out.data;
-}
-
-async function init() {
-  extractor = await pipeline('feature-extraction', 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', { quantized: true });
-  anchorVecs = [];
-  for (let lvl = 1; lvl <= 5; lvl++) {
-    for (const t of ANCHORS[lvl]) anchorVecs.push({ lvl, vec: await embed(t) });
-  }
-  status.textContent = '準備完了。文章を入れて「採点する」を押してください。';
-  runBtn.disabled = false;
-}
-
-document.querySelectorAll('.examples button').forEach(b => {
-  b.addEventListener('click', () => { document.getElementById('input').value = b.dataset.ex; });
-});
-
-runBtn.addEventListener('click', async () => {
-  const text = document.getElementById('input').value.trim();
-  if (!text) return;
-  runBtn.disabled = true;
-  status.textContent = '採点中…';
-  const x = await embed(text);
-  const levels = [1, 2, 3, 4, 5].map(lvl => {
-    const sims = anchorVecs.filter(a => a.lvl === lvl).map(a => cosine(x, a.vec));
-    return sims.reduce((a, b) => a + b, 0) / sims.length;
-  });
-  const w = levels.map(s => Math.pow(Math.max(s, 0.01), T));
-  const sum = w.reduce((a, b) => a + b, 0);
-  const pmf = w.map(v => v / sum);
-  const score = pmf.reduce((acc, p, i) => acc + p * (i + 1), 0);
-  const bars = document.getElementById('bars');
-  bars.innerHTML = '';
-  pmf.forEach((p, i) => {
-    const row = document.createElement('div');
-    row.className = 'bar-row';
-    row.innerHTML = `<span class="bar-label">${i + 1}:</span>
-      <div class="bar-track"><div class="bar-fill" style="width:${(p * 100).toFixed(1)}%"></div></div>
-      <span class="bar-pct">${(p * 100).toFixed(1)}%</span>`;
-    bars.appendChild(row);
-  });
-  document.getElementById('score').textContent = score.toFixed(2);
-  document.getElementById('result').hidden = false;
-  status.textContent = '準備完了。';
-  runBtn.disabled = false;
-});
-
-init().catch(e => { status.textContent = 'モデルの読み込みに失敗しました: ' + e.message; });
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>自由回答を比べる | SSR Lab</title>
+    <meta
+      name="description"
+      content="「申し込みません」と「今日申し込みます」。日本語の回答を30の基準文と照らし合わせて、5段階のどこに近いかを比べます。"
+    />
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body>
+    <a href="#main" class="skip">本文へ</a>
+    <header class="top">
+      <div class="wrap">
+        <a class="wordmark" aria-label="SSR Lab ホーム" href="index.html">
+          <svg width="38" height="32" viewBox="0 0 38 32" aria-hidden="true" fill="currentColor">
+            <path d="M0 18h6v12H0zm8-15h6v27H8zm8 6h6v21h-6z" />
+            <path d="M24 19h6v11h-6zm8-11h6v22h-6z" fill="var(--red)" />
+          </svg>
+          SSR Lab
+        </a>
+        <nav aria-label="メイン">
+          <a href="#method">計算方法</a
+          ><a href="https://github.com/nomuman/ssr-lab"
+            >GitHub
+            <svg
+              width="14"
+              height="14"
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="1.7"
+            >
+              <path d="M2 14 14 2M3 2h11v11" /></svg
+          ></a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="main">
+      <div class="intro">
+        <h1>自由回答を比べる</h1>
+        <p>「買わない」から「買いたい」までの5段階で、回答と基準文の近さを調べます。</p>
+      </div>
+      <noscript>例文を切り替えたり計算したりするには JavaScript を有効にしてください。</noscript>
+      <div id="worksheet" hidden>
+        <div class="sheet">
+          <section class="editor" aria-label="回答の入力">
+            <div class="selector">
+              <label class="small" for="preset">例文</label>
+              <select id="preset">
+                <option value="" disabled>自由入力</option>
+              </select>
+              <div class="pager">
+                <button type="button" id="prev" aria-label="前の例文">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" /></svg>
+                </button>
+                <button type="button" id="next" aria-label="次の例文">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                </button>
+              </div>
+            </div>
+            <label class="answer a"
+              ><span class="mark">A</span>
+              <textarea
+                aria-label="回答 A"
+                id="a"
+                maxlength="120"
+                rows="3"
+                spellcheck="false"
+                autocorrect="off"
+                autocomplete="off"
+                placeholder="回答を入力してください"
+              ></textarea>
+            </label>
+            <label class="answer b"
+              ><span class="mark">B</span>
+              <textarea
+                aria-label="回答 B"
+                id="b"
+                maxlength="120"
+                rows="3"
+                spellcheck="false"
+                autocorrect="off"
+                autocomplete="off"
+                placeholder="もう一つの回答（任意）"
+              ></textarea>
+            </label>
+            <div class="edit-actions">
+              <button id="swap">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M7 20V4m-5 5 5-5 5 5m5-5v16m5-5-5 5-5-5" /></svg
+                >入れ替える
+              </button>
+              <button id="clear">両方消す</button>
+            </div>
+            <div id="local">
+              <div id="controls" hidden>
+                <p id="network">
+                  自由入力の計算には、jsDelivr と Hugging Face からモデルなど約163 MBを取得します。
+                </p>
+                <button id="run" class="primary" aria-describedby="network">モデルを読み込んで計算</button>
+                <button id="stop" hidden>処理を中止</button>
+              </div>
+              <p id="notice" role="status" aria-atomic="true"></p>
+              <p class="hint" id="hint">
+                例文はすぐに比較できます。文を書き替えると、自分の回答でも試せます。
+              </p>
+              <button id="unload" hidden>モデルを閉じる</button>
+            </div>
+          </section>
+          <section class="results" aria-labelledby="chart-title">
+            <div class="result-head">
+              <h2 id="chart-title">5段階の分布</h2>
+              <button id="copy" aria-label="回答を含めずに数値をコピー">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <rect x="8" y="8" width="12" height="13" rx="1" />
+                  <path d="M16 5V3H3v14h2" /></svg
+                >数値をコピー
+              </button>
+            </div>
+            <span class="sr" id="copy-status" role="status"></span>
+            <label id="fallback" hidden>数値を選択してコピー <textarea readonly rows="4"></textarea></label>
+            <div id="placeholder" hidden><p id="waiting"></p></div>
+            <div id="visual">
+              <div class="metrics">
+                <div class="a" id="metric-a"><span class="mark">A</span><strong></strong></div>
+                <div class="b" id="metric-b"><span class="mark">B</span><strong></strong></div>
+                <div id="difference"><small>B − A</small><strong></strong></div>
+              </div>
+              <p class="sr" id="spoken" role="status" aria-atomic="true"></p>
+              <div class="chart">
+                <div class="lines" aria-hidden="true">
+                  <span>100%</span><span>75</span><span>50</span><span>25</span><span>0</span>
+                </div>
+                <div
+                  class="plot"
+                  id="bars"
+                  role="group"
+                  aria-label="段階を選ぶと、基準文と類似度が下に表示されます"
+                ></div>
+              </div>
+              <div class="scale" aria-hidden="true">
+                <span>買わない</span><span>迷う</span><span>買いたい</span>
+              </div>
+              <p class="reading">
+                点数は分布の平均（1〜5）です。棒を押すと、各段階の重みを決めた基準文を読めます。
+              </p>
+            </div>
+          </section>
+        </div>
+        <div class="adjust">
+          <label for="power"
+            >分布の偏り <span>T = <output id="exponent" for="power">10</output></span></label
+          >
+          <input id="power" type="range" min="1" max="30" step="1" value="10" aria-describedby="power-info" />
+          <button id="reset">初期値に戻す</button>
+          <p id="power-info" class="small">Tを大きくすると、基準文に近い段階の重みが増します。</p>
+        </div>
+        <details id="detail">
+          <summary>基準文と類似度を見る<span class="detail-caption">各段階に6文</span></summary>
+          <div class="inside">
+            <div class="levels" role="group" aria-label="基準文の段階"></div>
+            <p id="level-name"></p>
+            <table>
+              <caption class="sr">
+                選んだ段階の基準文とコサイン類似度
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">基準文</th>
+                  <th scope="col" class="a">A</th>
+                  <th scope="col" class="b">B</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">類似度の平均</th>
+                  <td class="a"></td>
+                  <td class="b"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </details>
+      </div>
+      <section class="method" id="method" aria-labelledby="how">
+        <h2 id="how">計算方法</h2>
+        <div>
+          <p>
+            回答と基準文を多言語モデル MiniLM
+            でベクトルに変換し、文同士の近さをコサイン類似度で測ります。各段階の6文で平均を取り、0.01を下限にしてT乗します。5つの値の合計が100%になるように調整したのがグラフです。
+          </p>
+          <p>
+            「月980円なら高いので、契約は見送ります。」は、断っているのに初期設定で4.23です。<a
+              href="#worksheet"
+              id="try-failure"
+              >「値上げへの反応」で確かめる</a
+            >ときは、元の文と数値を見比べてください。
+          </p>
+          <p>
+            例文には計算済みの類似度を使います。自由入力は各120文字まで。必要なファイルを取得した後、回答はこのブラウザ内で計算し、サイトから外部に送信したり保存したりしません。実際の購入率は測れません。Python
+            版の実験は別のモデル（MPNet）を使っています。
+          </p>
+          <a href="https://github.com/nomuman/ssr-lab/blob/master/README.ja.md">実験条件と結果を読む ↗</a>
+        </div>
+      </section>
+    </main>
+    <script defer src="examples.js"></script>
+    <script defer src="score.js"></script>
+    <script defer src="model.js"></script>
+    <script defer src="demo.js"></script>
+  </body>
 </html>
