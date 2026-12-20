@@ -18,7 +18,7 @@ validation = ["pyarrow>=16"]
 ssr-lab = "ssr_lab:main"
 
 [tool.setuptools]
-py-modules = ["ssr_lab", "benchmark"]
+py-modules = ["ssr_lab", "ssr_data", "ssr_metrics", "benchmark"]
 
 [tool.ruff]
 line-length = 120

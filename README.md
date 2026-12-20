@@ -1,30 +1,53 @@
 # ssr-lab
 
-[![CI](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml)
+[![CI](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml) · [日本語](README.ja.md)
 
-English | [日本語版 README](README.ja.md)
+“¥980 a month is too expensive, so I’ll pass.” In the [browser experiment](https://nomuman.github.io/ssr-lab/demo.html#price), the Japanese sentence scores **4.23 out of 5** on a purchase-intent scale. You can inspect the 30 reference sentences to see where the score comes from.
 
-How much does the wording of a survey response change its score? This lab maps Japanese free text to a five-point scale with Semantic Similarity Rating (SSR).
+This repository tests one way to turn free text into five weighted ratings. It includes Japanese responses, scoring code, and experiments with the wording, model and price. The scores measure how closely an answer resembles a set of statements. We did not observe purchases.
 
-[Try a sentence in the browser](https://nomuman.github.io/ssr-lab/demo.html) · [Read the experiment log](REPORT.md) · [Reproduce the review comparison](validation/README.md)
+[Example and calculation](docs/introduction-article.md) · [Experiment log](REPORT.md) · [Review data and commands](validation/README.md)
 
-The method follows [Maier et al., *LLMs Reproduce Human Purchase Intent via Semantic Similarity Elicitation of Likert Ratings*](https://arxiv.org/abs/2510.08338).
+## Try it
 
-## What is SSR?
+Open [docs/demo.html](docs/demo.html) in a browser from a local checkout. Six pairs of example answers work offline. Change the wording to compare your own answers. Loading the model for custom text is optional and fetches about 163 MB from jsDelivr and Hugging Face. The page computes embeddings in a browser worker. Only the numeric results go to the clipboard when you copy.
 
-The experiments use three steps.
+The demo uses quantized multilingual MiniLM. The Python experiments below use multilingual MPNet. Their scores can differ even for identical text.
 
-1. Gives the LLM a persona (age, habits, budget sensitivity) and a product
-   concept, and lets it answer **in free text**.
-2. Embeds that text and measures cosine similarity against a set of
-   **anchor statements** written for each Likert point.
-3. Converts similarities into a probability distribution over the 5-point
-   scale (`p(k) ∝ sim^T`), yielding an expected purchase-intent score.
+## Run the Python experiments
 
-## Dataset
+From the repository root, use Python 3.10 or later and uv. The first scoring run downloads the model, about 1.1 GB.
 
-152 synthetic responses across **7 concepts** (Japanese),
-each with 10–12 personas answering at 2 price points:
+```sh
+uv run --locked python ssr_lab.py score data/protein-subscription.json
+uv run --locked python ssr_lab.py evaluate
+uv run --locked python benchmark.py --round6
+```
+
+The last command writes `benchmark.local.json` for the original six concepts. Omit `--round6` to include all seven. Each run replaces the local report and leaves [the published 128-item results](benchmark_results.json) intact.
+
+The following checks run without downloading a model. The browser tests use Node.js 20 or newer.
+
+```sh
+python -m unittest discover -s tests
+node --test tests/demo.test.cjs
+```
+
+For agent use, see the [standalone scorer and input format](skills/semantic-similarity-rating/SKILL.md). Install it with `npx skills add nomuman/ssr-lab` or copy the [skill directory](skills/semantic-similarity-rating/) into a compatible agent. The scorer runs locally. Check how your agent handles text before sharing responses with it.
+
+## Scoring
+
+The experiments adapt [Semantic Similarity Rating by Maier et al.](https://arxiv.org/abs/2510.08338). We used a language model to generate an answer in character for each offer and price. A language model also assigned the reference labels using the [rubric](CONTRIBUTING.md).
+
+1. Embed the answer and the [six statements per level](anchors_v2.json).
+2. At each level, take the mean cosine similarity, floor it at 0.01 and raise it to a power T (default 10).
+3. Normalize the five weights to sum to 1. Multiply each weight by its level and add the products.
+
+A higher T puts more weight on the closest levels. For the opening example, the strongest match is level 4 even though the answer declines the offer.
+
+## Data and results
+
+The [seven concepts](data/) contain 152 synthetic responses. Each of the 10–12 personas per concept answers at two prices. Each answer has a reference label from 1 to 5 and a one-sentence summary of the decision.
 
 | Concept | Domain | Prices (JPY) | Items |
 |---|---|---|---|
@@ -36,135 +59,34 @@ each with 10–12 personas answering at 2 price points:
 | `frozen-bento-subscription` | Frozen bento delivery | 6,980 / 9,980 per month | 20 |
 | `kids-phone-ai-qa` | Kids phone option: child asks AI questions by voice | 500 / 980 per month | 24 |
 
-Every response ships with a **gold label** (1–5, rubric in CONTRIBUTING.md)
-and a one-sentence **intent extract**. The responses deliberately include
-realistic noise: polite negations, topic drift, trial-conditional answers.
-An LLM assigned the reference labels from the text. They describe expressed intent. We did not observe purchases.
+### Round 6 · 128 responses
 
-## Round 6 benchmark
+The first six concepts include 64 pairs of prices. An inversion means the more expensive offer scored higher for the same persona. MAE is the mean absolute difference from the reference label. Spearman correlation uses average ranks for ties.
 
-Round 6 used 128 responses across six concepts. The kids’ phone option was added later.
+| Input | MAE | Spearman | Inversions |
+| --- | ---: | ---: | ---: |
+| Intent summary | 0.593 | 0.732 | 13/64 |
+| Average of three methods | 0.646 | 0.730 | 9/64 |
+| Full answer | 0.717 | 0.604 | 13/64 |
 
-MPNet-multilingual embeddings, v2 anchors, T=10:
+The summary had the smallest error. Averaging the full answer, summary and sentence-weighted score gave fewer price inversions. Fitting a linear correction to the two diary concepts increased the full-answer error on the other four from 0.724 to 0.774.
 
-| Method | MAE | Spearman | Price inversions |
-|---|---|---|---|
-| Extracted intent | **0.593** | **0.734** | 13/64 |
-| Ensemble (whole + extract + sentence-weighted) | 0.646 | 0.730 | **9/64** |
-| Whole text | 0.717 | 0.609 | 13/64 |
+### Round 9 · 152 responses
 
-Findings so far:
+For [the direct-rating comparison](validation/direct_vs_ssr_results.json), a language model saw the persona and the offer at a given price, with no access to the written answers or labels. The direct rating had an MAE of 0.454, compared with 0.672 for the three-method average and 0.741 for full answers. All reference labels in this comparison came from a model.
 
-- **The embedding model matters most.** Swapping MiniLM for
-  paraphrase-multilingual-MPNet was the single biggest win in early rounds.
-- **Across diverse domains, extraction beats whole-text.** On the original
-  two concepts whole-text looked safest (0 inversions); with 6 concepts it
-  degrades to 13/64 inversions, while extraction holds the best MAE.
-  The ensemble is the balanced pick: near-best MAE, fewest inversions.
-- **Calibration does not transfer across domains.** A linear stretch fitted
-  on one concept group mostly *hurt* MAE on another (e.g. whole-text:
-  0.724 raw → 0.774 transferred). Fit calibration per domain, with local
-  labelled data — never import coefficients.
-- Picking the single most confident sentence is a failure mode — discard it.
-- Scores compress at both ends (a flat "absolutely not" still lands ≈2.9,
-  a rave ≈3.8). Use SSR for **relative** comparisons (price A/B, concept
-  ranking), not absolute prediction.
-- **Direct Likert is not always worse.** In a control run (round 9),
-  direct ratings elicited without seeing the responses scored MAE 0.454
-  vs SSR's 0.672 — inside an all-LLM loop, direct elicitation shares the
-  labeller's judgment. SSR's documented advantage is against *human*
-  distributions; it also returns a per-item probability distribution
-  instead of one forced number.
+### Post-purchase reviews
 
-- Bigger isn't better by itself: multilingual-e5-large scored worse raw
-  (MAE 0.983) but reached the top tier after calibration (LOO 0.501) —
-  its ranking is strong, its raw scale is just heavily compressed.
+We also compared the scores with actual star ratings. Each sample contains 200 reviews per star, selected from the test split. This evaluates satisfaction after a purchase.
 
-Per-concept numbers and full history (including failures) are in
-`REPORT.md` (Japanese) and `benchmark_results.json`.
+| Test split | MAE | Spearman | KS similarity |
+| --- | ---: | ---: | ---: |
+| MARC-ja | 0.797 | 0.708 | 0.856 |
+| MARC-en | 0.760 | 0.736 | 0.874 |
+| Yelp | 0.793 | 0.729 | 0.847 |
 
-## Use it as an agent skill (any LLM)
-
-This repo ships an installable agent skill — the method, the scorer, and
-the interpretation rules in one package, for Claude Code, Codex, Cursor,
-and other skills-compatible agents:
-
-```bash
-npx skills add nomuman/ssr-lab
-```
-
-or copy `skills/semantic-similarity-rating/` into your agent's skills
-directory manually. Scoring runs locally (fastembed + multilingual MPNet):
-no API key, and response text never leaves your machine.
-
-## Quick start
-
-```bash
-# Score one concept (whole-text, no extra steps)
-uv run --with fastembed --with numpy python ssr_lab.py score data/protein-subscription.json
-
-# Evaluate all concepts against gold labels
-uv run --with fastembed --with numpy python ssr_lab.py evaluate
-
-# Full benchmark incl. calibration-transfer test
-uv run --with fastembed --with numpy python benchmark.py
-
-# Validate the dataset (no model needed)
-python -m unittest discover -s tests
-```
-
-Note: in proxied environments, Hugging Face downloads may need
-`HF_HUB_DISABLE_XET=1` and a sanitized `NO_PROXY` (see REPORT.md round 1).
-
-## Validation on real human text
-
-The paper's own dataset (9,300 consumers) is not public, so we validated
-the text→scale mapping on **MARC-ja** — 1,000 real Japanese Amazon reviews
-(balanced 200 per star, test split) scored against their true star ratings
-with satisfaction anchors:
-
-| Anchors | MAE | Spearman | KS similarity |
-|---|---|---|---|
-| Satisfaction sentences (6/level) | 0.797 | 0.701 | 0.856 |
-| Single words only | 1.024 | 0.592 | 0.840 |
-
-Round 8 extended this to three real datasets (1,000 reviews each):
-whole-text SSR held up across languages and sources — MARC-en
-0.760 / 0.728 / 0.874, Yelp 0.793 / 0.714 / 0.847. Improvement attempts
-were mostly inconclusive on real text: sentence-level scoring did not
-beat whole-text on MAE, in-domain calibration gained little, and
-halving the anchors slightly hurt MAE while *improving* KS similarity.
-
-The review scores showed the same end-compression
-seen in the synthetic lab (5-star reviews are hardest, MAE 1.167).
-Note: this validates the mechanism on post-purchase *satisfaction*;
-purchase *intent* itself remains validated only by the original paper.
-
-See [validation inputs and commands](validation/README.md) for the three external test splits. Only the synthetic examples, reference labels and experiment results are needed to explore the project offline.
-
-## Repository layout
-
-```
-data/        concept datasets (responses + gold + extracts per concept)
-ssr_lab.py   packaged scorer (best-practice defaults, optional calibration)
-benchmark.py generalized benchmark across all concepts
-tests/       dataset validation (schema, coverage, label ranges)
-legacy/      round 1-5 harnesses and raw outputs, kept for reproducibility
-REPORT.md    full experiment log in Japanese, failures included
-```
-
-## Limitations
-
-- The synthetic labels are model judgments.
-  The original paper validated against 9,300 real survey responses; this
-  repo validates *method mechanics* only.
-- Personas and answers were generated by an LLM; no real users were surveyed.
-- All concepts are hypothetical products.
+In [the Japanese experiment](validation/marc_ja_results.json), replacing sentences with single-word anchors raised MAE from 0.797 to 1.024. Separate sentence scoring also increased MAE on all three samples. See [round 8](validation/round8_results.json) for the other variants. Download the reviews from the [original test splits](validation/README.md) to rerun the experiment.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a concept dataset.
-
-## License
-
-MIT
+[How to add a concept](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [MIT license](LICENSE)

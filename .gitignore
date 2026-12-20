@@ -7,3 +7,5 @@ validation/*.parquet
 .venv/
 build/
 dist/
+/*.local.json
+/validation/*.local.json

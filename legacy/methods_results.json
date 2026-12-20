@@ -293,7 +293,7 @@
   {
    "method": "mpnet_v2_extract",
    "MAE": 0.637,
-   "spearman": 0.76,
+   "spearman": 0.774,
    "inversions": 3,
    "flagged_MAE": 1.132,
    "scores": [
@@ -350,7 +350,7 @@
   {
    "method": "mpnet_v1_extract",
    "MAE": 0.642,
-   "spearman": 0.729,
+   "spearman": 0.714,
    "inversions": 4,
    "flagged_MAE": 1.097,
    "scores": [
@@ -407,7 +407,7 @@
   {
    "method": "mini_v2_extract",
    "MAE": 0.693,
-   "spearman": 0.707,
+   "spearman": 0.703,
    "inversions": 6,
    "flagged_MAE": 1.224,
    "scores": [
@@ -464,7 +464,7 @@
   {
    "method": "mpnet_v1_whole",
    "MAE": 0.703,
-   "spearman": 0.715,
+   "spearman": 0.701,
    "inversions": 0,
    "flagged_MAE": 0.957,
    "scores": [
@@ -521,7 +521,7 @@
   {
    "method": "mpnet_v2_whole",
    "MAE": 0.705,
-   "spearman": 0.762,
+   "spearman": 0.765,
    "inversions": 0,
    "flagged_MAE": 0.992,
    "scores": [
@@ -578,7 +578,7 @@
   {
    "method": "mpnet_v2_sentwmean",
    "MAE": 0.736,
-   "spearman": 0.834,
+   "spearman": 0.819,
    "inversions": 3,
    "flagged_MAE": 1.161,
    "scores": [
@@ -635,7 +635,7 @@
   {
    "method": "mini_v1_extract",
    "MAE": 0.783,
-   "spearman": 0.686,
+   "spearman": 0.655,
    "inversions": 7,
    "flagged_MAE": 1.332,
    "scores": [
@@ -692,7 +692,7 @@
   {
    "method": "mpnet_v2_sentconf",
    "MAE": 0.8,
-   "spearman": 0.56,
+   "spearman": 0.512,
    "inversions": 6,
    "flagged_MAE": 1.733,
    "scores": [
@@ -749,7 +749,7 @@
   {
    "method": "mini_v2_whole_T20",
    "MAE": 0.816,
-   "spearman": 0.632,
+   "spearman": 0.644,
    "inversions": 7,
    "flagged_MAE": 1.649,
    "scores": [
@@ -806,7 +806,7 @@
   {
    "method": "mini_v2_sentconf",
    "MAE": 0.832,
-   "spearman": 0.45,
+   "spearman": 0.421,
    "inversions": 11,
    "flagged_MAE": 1.112,
    "scores": [
@@ -863,7 +863,7 @@
   {
    "method": "mini_v2_whole",
    "MAE": 0.833,
-   "spearman": 0.65,
+   "spearman": 0.657,
    "inversions": 7,
    "flagged_MAE": 1.625,
    "scores": [
@@ -920,7 +920,7 @@
   {
    "method": "mini_v2_whole_T5",
    "MAE": 0.859,
-   "spearman": 0.688,
+   "spearman": 0.694,
    "inversions": 5,
    "flagged_MAE": 1.483,
    "scores": [
@@ -977,7 +977,7 @@
   {
    "method": "mini_v1_whole",
    "MAE": 0.867,
-   "spearman": 0.658,
+   "spearman": 0.637,
    "inversions": 5,
    "flagged_MAE": 1.846,
    "scores": [
@@ -1034,7 +1034,7 @@
   {
    "method": "mini_v2_sentwmean",
    "MAE": 0.869,
-   "spearman": 0.672,
+   "spearman": 0.665,
    "inversions": 8,
    "flagged_MAE": 1.155,
    "scores": [

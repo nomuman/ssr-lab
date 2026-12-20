@@ -20,11 +20,11 @@ printf '%s  %s\n' bf06d5969bff93ecd4a6d4b330643761ce108b42e9b8a894cf82c9df02a085
 
 ## Run the experiments
 
-Use Python 3.10 or newer and uv. The first run downloads the embedding models. Run from the repository root. The scripts replace their result files, so keep a copy of any previous local runs.
+Use Python 3.10 or newer and uv. The first run downloads the embedding models. Run from the repository root. The scripts write `validation/marc_ja_results.local.json` and `validation/round8_results.local.json`. Each run replaces the corresponding local output after computation finishes. The tracked snapshots stay unchanged.
 
 ```sh
-uv run --locked --extra validation python validation/validate_marc_ja.py
-uv run --locked --extra validation python validation/round8.py
+uv run --locked --extra validation python -m validation.validate_marc_ja
+uv run --locked --extra validation python -m validation.round8
 ```
 
-Each sample has 200 reviews per star rating. Round 8 reuses the Japanese sample IDs in [marc_ja_results.json](marc_ja_results.json) and draws the other samples with seed 42. Compare [round8_results.json](round8_results.json) with your results. Keep the review files local when sharing metrics.
+Rounds 7 and 8 use Python’s `random.Random(42)`, sampling 200 rows without replacement per class in label order from 0 to 4. The pinned Japanese split reproduces the same 1,000 rows in the same order in both runs. [The summary](marc_ja_results.json) only stores aggregates and sampling parameters. Compare [round8_results.json](round8_results.json) with your results. Keep the review files local when sharing metrics.

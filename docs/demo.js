@@ -1,0 +1,289 @@
+const el = (id) => document.getElementById(id);
+const { examples, anchors } = Samples;
+const fields = [el("a"), el("b")];
+const labels = ["買わない", "たぶん買わない", "迷う", "たぶん買いたい", "買いたい"];
+const lookup = new Map(examples.flatMap((pair) => pair.answers.map(({ text, sims }) => [text, sims])));
+const selected = () => fields.map((field) => field.value.trim());
+const power = () => Number(el("power").value);
+const format = (number) => number.toFixed(2);
+const state = { last: 0, level: 2, answers: [], results: [], worker: null, reference: null, pending: false };
+let waitTimer;
+let copyTimer;
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function pressLevel(level, scroll = false) {
+  state.level = level;
+  document
+    .querySelectorAll(".levels button")
+    .forEach((button, index) => button.setAttribute("aria-pressed", String(index === level)));
+  document
+    .querySelectorAll("#bars button")
+    .forEach((button, index) =>
+      button.setAttribute("aria-expanded", String(el("detail").open && index === level)),
+    );
+  el("level-name").textContent = "段階 " + (level + 1) + "　" + labels[level];
+  const rows = Array.from({ length: 6 }, (_, j) => {
+    const i = level * 6 + j;
+    const row = node("tr");
+    const th = node("th", anchors[i]);
+    th.scope = "row";
+    row.append(th);
+    state.answers.forEach((sims, k) => row.append(node("td", sims ? sims[i].toFixed(3) : "—", fields[k].id)));
+    return row;
+  });
+  document.querySelector("tbody").replaceChildren(...rows);
+  document.querySelectorAll("tfoot td").forEach((cell, i) => {
+    cell.textContent = state.results[i]?.averages[level].toFixed(3) ?? "—";
+  });
+  if (scroll) {
+    el("detail").open = true;
+    el("detail").querySelector("summary").focus({ preventScroll: true });
+    el("detail").scrollIntoView({ block: "start" });
+  }
+}
+function makeBar(level) {
+  const button = node("button");
+  const description = ["段階 " + (level + 1) + " " + labels[level]];
+  button.setAttribute("aria-controls", "detail");
+  const group = node("span", undefined, "group");
+  state.results.forEach((result, index) => {
+    if (!result) return;
+    const percent = SSR.distribute(result.weights)[level].toFixed(1);
+    const col = node("span", undefined, "col " + fields[index].id);
+    col.style.height = percent + "%";
+    col.append(node("span", percent, "value"));
+    description.push(fields[index].id.toUpperCase() + " " + percent + "%");
+    group.append(col);
+  });
+  button.append(group, node("span", level + 1, "tick"));
+  button.setAttribute("aria-label", description.join("、") + "、基準文を見る");
+  button.onclick = () => pressLevel(level, true);
+  return button;
+}
+function resetCopy() {
+  clearTimeout(copyTimer);
+  el("fallback").hidden = true;
+  el("fallback").querySelector("textarea").value = "";
+  el("copy").lastChild.textContent = "数値をコピー";
+  el("copy-status").textContent = "";
+}
+
+function render() {
+  resetCopy();
+  el("exponent").value = power();
+  el("reset").disabled = power() === 10;
+  const hasData = state.answers.some(Boolean);
+  el("visual").hidden = !hasData;
+  el("copy").hidden = !hasData;
+  el("placeholder").hidden = hasData;
+  state.results = state.answers.map((sims) => (sims ? SSR.score(sims, power()) : null));
+  const [left, right] = state.results;
+  const spoken = [];
+  fields.forEach((field, i) => {
+    const result = state.results[i];
+    const group = el("metric-" + field.id);
+    group.hidden = !result;
+    group.querySelector("strong").textContent = result ? format(result.mean) : "";
+    if (result) spoken.push(field.id.toUpperCase() + " の平均 " + format(result.mean));
+  });
+  el("difference").hidden = !(left && right);
+  const diff = right && left ? right.mean - left.mean : 0;
+  const absolute = format(Math.abs(diff));
+  const signed = (absolute === "0.00" ? "" : diff > 0 ? "+" : "−") + absolute;
+  el("difference").querySelector("strong").textContent = signed;
+  if (left && right) spoken.push("差 " + signed);
+  el("spoken").textContent = spoken.join("、");
+  el("bars").replaceChildren(...(hasData ? labels.map((_, i) => makeBar(i)) : []));
+  pressLevel(state.level);
+}
+
+function drawControls(message = "") {
+  const custom = selected().some((value) => value && !lookup.has(value));
+  const ready = !!state.reference;
+  const active = state.pending;
+  const saved = state.answers.some(Boolean);
+  const empty = selected().every((text) => !text);
+  el("controls").hidden = !custom || saved;
+  el("network").hidden = ready || active;
+  el("run").hidden = active;
+  el("run").textContent = ready ? "この端末で計算" : "モデルを読み込んで計算";
+  el("stop").hidden = !active;
+  el("unload").hidden = !ready || active;
+  el("notice").textContent = message;
+  el("hint").textContent =
+    custom || ready || empty
+      ? "回答は各120文字まで。ブラウザ内で計算し、回答を送信・保存しません。"
+      : "例文は通信なしで比較できます。文を書き替えると、自分の回答でも試せます。";
+  el("waiting").textContent = empty
+    ? "回答を入力するか、例文を選んでください。"
+    : active
+      ? "計算が終わると、ここに分布が表示されます。"
+      : "入力した回答はまだ計算していません。";
+  el("swap").disabled = el("clear").disabled = empty;
+}
+function closeModel(message = "") {
+  clearTimeout(waitTimer);
+  state.worker?.terminate();
+  state.worker = null;
+  state.reference = null;
+  state.pending = false;
+  drawControls(message);
+}
+function changed() {
+  if (state.pending) closeModel();
+  const texts = selected();
+  const index = examples.findIndex(({ answers }) => answers.every(({ text }, i) => text === texts[i]));
+  el("preset").value = index < 0 ? "" : String(index);
+  if (index >= 0) state.last = index;
+  const missing = texts.some((text) => text && !lookup.has(text));
+  state.answers = texts.map((text) => (missing ? null : (lookup.get(text) ?? null)));
+  render();
+  drawControls();
+}
+function choose(index) {
+  const pair = examples[(index + examples.length) % examples.length];
+  fields.forEach((field, i) => (field.value = pair.answers[i].text));
+  changed();
+}
+function failure() {
+  closeModel(
+    "読み込みまたは計算に失敗しました。通信環境と空きメモリを確認して再試行してください。例文はそのまま使えます。",
+  );
+}
+function calculate() {
+  if (state.pending) return;
+  if (!selected().some(Boolean)) return;
+  state.pending = true;
+  const task = () => {
+    drawControls("回答を計算しています…");
+    state.worker.postMessage({ type: "embed", texts: selected().filter(Boolean) });
+  };
+  waitTimer = setTimeout(
+    () => closeModel("時間がかかったため中止しました。通信環境を確認して再試行してください。"),
+    240000,
+  );
+  try {
+    if (state.reference) {
+      task();
+      return;
+    }
+    drawControls("約163 MBのファイルを取得しています…");
+    const url = URL.createObjectURL(
+      new Blob(["(" + similarityWorker.toString() + ")()"], { type: "text/javascript" }),
+    );
+    try {
+      state.worker = new Worker(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const worker = state.worker;
+    worker.onerror = () => {
+      if (state.worker === worker) failure();
+    };
+    worker.onmessage = ({ data }) => {
+      if (state.worker !== worker) return;
+      const { stage, now, all } = data;
+      try {
+        if (stage === "files") el("notice").textContent = `ファイルを取得中（${now} / ${all}件）`;
+        if (stage === "setup") el("notice").textContent = "モデルを準備しています…";
+        if (stage === "anchors" && now % 5 === 0)
+          el("notice").textContent = `基準文を計算中（${now} / ${all}文）`;
+        if (stage === "ready") {
+          state.reference = data.anchors;
+          task();
+        }
+        if (stage === "result") {
+          state.answers = SSR.forAnswers(state.reference, selected(), data.vectors);
+          clearTimeout(waitTimer);
+          state.pending = false;
+          render();
+          drawControls("計算できました。モデルはこのページで続けて使えます。");
+        }
+        if (stage === "failed") failure();
+      } catch {
+        failure();
+      }
+    };
+    worker.postMessage({ type: "load", anchors });
+  } catch {
+    failure();
+  }
+}
+
+async function copyNumbers() {
+  const start = ["回答", "T", "平均", "1 (%)", "2 (%)", "3 (%)", "4 (%)", "5 (%)"];
+  const lines = [start];
+  state.results.forEach((result, i) => {
+    if (result)
+      lines.push([
+        fields[i].id.toUpperCase(),
+        power(),
+        format(result.mean),
+        ...SSR.distribute(result.weights),
+      ]);
+  });
+  const text = lines.map((row) => row.join("\t")).join("\n");
+  const results = state.results;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (results !== state.results) return;
+    el("copy").lastChild.textContent = "コピーしました";
+    el("copy-status").textContent = "数値をコピーしました";
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(resetCopy, 2400);
+  } catch {
+    if (results !== state.results) return;
+    el("fallback").hidden = false;
+    const output = el("fallback").querySelector("textarea");
+    output.value = text;
+    output.select();
+  }
+}
+examples.forEach(({ title }, index) => el("preset").add(new Option(title, index)));
+labels.forEach((label, i) => {
+  const button = node("button", i + 1);
+  button.setAttribute("aria-label", `段階 ${i + 1}　${label}`);
+  button.onclick = () => pressLevel(i);
+  document.querySelector(".levels").append(button);
+});
+fields.forEach((field) => field.addEventListener("input", changed));
+el("preset").onchange = (event) => choose(Number(event.target.value));
+el("prev").onclick = () => choose(state.last - 1);
+el("next").onclick = () => choose(state.last + 1);
+el("swap").onclick = () => {
+  const [a, b] = fields;
+  [a.value, b.value] = [b.value, a.value];
+  if (!state.pending && state.answers.some(Boolean) && selected().some((text) => text && !lookup.has(text))) {
+    state.answers.reverse();
+    render();
+    drawControls();
+  } else changed();
+};
+el("clear").onclick = () => {
+  fields.forEach((field) => (field.value = ""));
+  changed();
+  fields[0].focus();
+};
+el("copy").onclick = copyNumbers;
+el("power").oninput = render;
+el("reset").onclick = () => {
+  el("power").value = 10;
+  render();
+};
+el("detail").ontoggle = () => pressLevel(state.level);
+el("run").onclick = calculate;
+el("stop").onclick = () => closeModel("処理を中止しました。");
+el("unload").onclick = () => closeModel("モデルを閉じました。");
+const priceExample = examples.findIndex(({ title }) => title === "値上げへの反応");
+el("try-failure").onclick = () => {
+  el("power").value = 10;
+  choose(priceExample);
+};
+window.addEventListener("pagehide", () => closeModel());
+choose(location.hash === "#price" ? priceExample : 0);
+el("worksheet").hidden = false;
