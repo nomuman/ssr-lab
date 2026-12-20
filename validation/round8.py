@@ -19,6 +19,7 @@ Metrics: MAE, Spearman, KS similarity (pmf distribution vs true distribution).
 import json
 import random
 import re
+from pathlib import Path
 
 import numpy as np
 from fastembed import TextEmbedding
@@ -31,15 +32,22 @@ MAXCHARS = 1000
 
 # ---------- data ----------
 def load_jsonl(path):
-    return [json.loads(l) for l in open(path, encoding="utf-8")]
+    with open(path, encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream]
 
 def balanced(rows, per=PER_STAR):
     rng = random.Random(SEED)
     out = []
     for star in range(5):
         pool = [r for r in rows if r["label"] == star]
-        out += rng.sample(pool, min(per, len(pool)))
+        out += rng.sample(pool, per)
     return out
+
+inputs = ("marc_ja_test.jsonl", "marc_en_test.jsonl", "yelp_test.parquet")
+missing = [name for name in inputs if not (Path("validation") / name).is_file()]
+if missing:
+    raise SystemExit(f"Missing review data: {', '.join(missing)}. See validation/README.md.")
+
 
 ja_rows = load_jsonl("validation/marc_ja_test.jsonl")
 prev = json.load(open("validation/marc_ja_results.json"))

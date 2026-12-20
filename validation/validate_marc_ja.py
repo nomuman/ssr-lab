@@ -13,8 +13,8 @@ Note: this validates text->scale mapping on human writing. The construct is
 post-purchase satisfaction (stars), not pre-purchase intent.
 
 Data: curl -sL -o validation/marc_ja_test.jsonl \
-  https://huggingface.co/datasets/SetFit/amazon_reviews_multi_ja/resolve/main/test.jsonl
-(Raw reviews are NOT committed to this repo; only ids + metrics are.)
+  https://huggingface.co/datasets/SetFit/amazon_reviews_multi_ja/resolve/77676678b2e9e03265aae02823ba2f77b531d11a/test.jsonl
+See validation/README.md for the complete input list.
 """
 import json
 import random
