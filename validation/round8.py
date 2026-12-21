@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Round 8: (a) improve SSR on real reviews, (b) check generality.
 
 Datasets (real human text, true 1-5 stars):
@@ -16,12 +15,18 @@ Methods (MPNet unless noted):
 
 Metrics: MAE, Spearman, KS similarity (pmf distribution vs true distribution).
 """
+
 import json
+import os
 import random
 import re
+from pathlib import Path
 
 import numpy as np
+import pyarrow.parquet as pq
 from fastembed import TextEmbedding
+
+from ssr_metrics import spearman
 
 SEED = 42
 PER_STAR = 200
@@ -29,29 +34,39 @@ T = 10
 BATCH = 32
 MAXCHARS = 1000
 
+
 # ---------- data ----------
 def load_jsonl(path):
-    return [json.loads(l) for l in open(path, encoding="utf-8")]
+    with open(path, encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream]
+
 
 def balanced(rows, per=PER_STAR):
     rng = random.Random(SEED)
     out = []
     for star in range(5):
         pool = [r for r in rows if r["label"] == star]
-        out += rng.sample(pool, min(per, len(pool)))
+        out += rng.sample(pool, per)
     return out
 
-ja_rows = load_jsonl("validation/marc_ja_test.jsonl")
-prev = json.load(open("validation/marc_ja_results.json"))
-by_id = {r["id"]: r for r in ja_rows}
-ja_sample = [by_id[i] for i in prev["sample_ids"]]
+
+inputs = ("marc_ja_test.jsonl", "marc_en_test.jsonl", "yelp_test.parquet")
+missing = [name for name in inputs if not (Path("validation") / name).is_file()]
+if missing:
+    raise SystemExit(f"Missing review data: {', '.join(missing)}. See validation/README.md.")
+
+
+ja_sample = balanced(load_jsonl("validation/marc_ja_test.jsonl"))
+
 en_sample = balanced(load_jsonl("validation/marc_en_test.jsonl"))
 
-import pyarrow.parquet as pq
 yelp_table = pq.read_table("validation/yelp_test.parquet")
-yelp_rows = [{"text": t, "label": l} for t, l in zip(yelp_table.column("text").to_pylist(),
-                                                      yelp_table.column("label").to_pylist())]
+yelp_rows = [
+    {"text": t, "label": l}
+    for t, l in zip(yelp_table.column("text").to_pylist(), yelp_table.column("label").to_pylist())
+]
 yelp_sample = balanced(yelp_rows)
+
 
 # ---------- embedding infra ----------
 class Embedder:
@@ -59,23 +74,27 @@ class Embedder:
         self.model = TextEmbedding(model_name=model_name)
         self.prefix = prefix
         self.cache = {}
+
     def embed(self, texts):
         texts = [t[:MAXCHARS] for t in texts]
         todo = [t for t in texts if t not in self.cache]
         for i in range(0, len(todo), BATCH):
-            chunk = todo[i:i + BATCH]
+            chunk = todo[i : i + BATCH]
             for t, v in zip(chunk, self.model.embed([self.prefix + c for c in chunk])):
                 e = np.array(v, dtype=np.float64)
                 self.cache[t] = e / np.linalg.norm(e)
         return np.array([self.cache[t] for t in texts])
 
+
 mpnet = Embedder("sentence-transformers/paraphrase-multilingual-mpnet-base-v2")
+
 
 def pmfs_for(texts, anchors, emb):
     a_texts, a_levels = [], []
     for lvl in range(1, 6):
         for t in anchors[lvl]:
-            a_texts.append(t); a_levels.append(lvl)
+            a_texts.append(t)
+            a_levels.append(lvl)
     A = emb.embed(a_texts)
     X = emb.embed(texts)
     sims = X @ A.T
@@ -86,20 +105,23 @@ def pmfs_for(texts, anchors, emb):
         out.append(w / w.sum())
     return np.array(out)
 
+
 def split_sents(text, lang):
     pat = r"[。！？]" if lang == "ja" else r"[.!?]"
     return [s.strip() for s in re.split(pat, text) if len(s.strip()) >= 4][:40]
 
-def ranks(a):
-    a = np.asarray(a, float)
-    o = np.argsort(a); r = np.empty(len(a)); r[o] = np.arange(len(a)); return r
 
 def metrics(exp, pmf_mean, stars):
     mae = float(np.mean(np.abs(exp - stars)))
-    sp = float(np.corrcoef(ranks(exp), ranks(stars))[0, 1])
+    sp = spearman(exp, stars)
     true_dist = np.array([np.mean(stars == k) for k in range(1, 6)])
     ks = float(np.max(np.abs(np.cumsum(true_dist) - np.cumsum(pmf_mean))))
-    return {"mae": round(mae, 3), "spearman": round(sp, 3), "ks_similarity": round(1 - ks, 3)}
+    return {
+        "mae": round(mae, 3),
+        "spearman": round(sp, 3) if sp is not None else None,
+        "ks_similarity": round(1 - ks, 3),
+    }
+
 
 def split_half_cal_mae(exp, stars):
     idx = np.arange(len(exp))
@@ -112,6 +134,7 @@ def split_half_cal_mae(exp, stars):
         pred = np.clip(a * exp[test_i] + b, 1, 5)
         maes.append(float(np.mean(np.abs(pred - stars[test_i]))))
     return round(float(np.mean(maes)), 3)
+
 
 def evaluate(sample, anchors, lang, emb, with_e5=False):
     stars = np.array([r["label"] + 1 for r in sample], float)
@@ -149,17 +172,27 @@ def evaluate(sample, anchors, lang, emb, with_e5=False):
         res["e5_whole_cal"] = {"mae": split_half_cal_mae(eexp, stars)}
     return res
 
-ja_anchors = {int(k): v for k, v in json.load(open("validation/anchors_satisfaction.json", encoding="utf-8")).items()}
-en_anchors = {int(k): v for k, v in json.load(open("validation/anchors_satisfaction_en.json", encoding="utf-8")).items()}
 
-import os
+ja_anchors = {
+    int(k): v for k, v in json.loads(Path("validation/anchors_satisfaction.json").read_text(encoding="utf-8")).items()
+}
+en_anchors = {
+    int(k): v
+    for k, v in json.loads(Path("validation/anchors_satisfaction_en.json").read_text(encoding="utf-8")).items()
+}
+
 out = {}
-def save_partial():
-    json.dump(out, open("validation/round8_results.json", "w"), ensure_ascii=False, indent=1)
-print("== marc_ja =="); out["marc_ja"] = evaluate(ja_sample, ja_anchors, "ja", mpnet, with_e5=(os.environ.get("E5") == "1")); print(json.dumps(out["marc_ja"], ensure_ascii=False)); save_partial()
-mpnet.cache.clear()
-print("== marc_en =="); out["marc_en"] = evaluate(en_sample, en_anchors, "en", mpnet); print(json.dumps(out["marc_en"], ensure_ascii=False)); save_partial()
-mpnet.cache.clear()
-print("== yelp =="); out["yelp"] = evaluate(yelp_sample, en_anchors, "en", mpnet); print(json.dumps(out["yelp"], ensure_ascii=False))
-json.dump(out, open("validation/round8_results.json", "w"), ensure_ascii=False, indent=1)
-print("saved validation/round8_results.json")
+for dataset, sample, anchors, lang in [
+    ("marc_ja", ja_sample, ja_anchors, "ja"),
+    ("marc_en", en_sample, en_anchors, "en"),
+    ("yelp", yelp_sample, en_anchors, "en"),
+]:
+    print(f"== {dataset} ==")
+    use_e5 = dataset == "marc_ja" and os.environ.get("E5") == "1"
+    out[dataset] = evaluate(sample, anchors, lang, mpnet, with_e5=use_e5)
+    print(json.dumps(out[dataset], ensure_ascii=False))
+    mpnet.cache.clear()
+
+dest = Path("validation/round8_results.local.json")
+dest.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+print("saved", dest)

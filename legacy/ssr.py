@@ -1,42 +1,55 @@
-#!/usr/bin/env python3
 """SSR (Semantic Similarity Rating) mini trial.
 LLM free-text responses -> embeddings -> cosine similarity to Likert anchor
 statements -> probability distribution over the 5-point purchase-intent scale.
 Method follows Maier et al. 2025 (arXiv:2510.08338), simplified.
 """
+
 import json
 import sys
+from pathlib import Path
+
 import numpy as np
 from fastembed import TextEmbedding
 
-IN_FILE = sys.argv[1] if len(sys.argv) > 1 else "responses.json"
-OUT_FILE = sys.argv[2] if len(sys.argv) > 2 else "results.json"
+IN_FILE = sys.argv[1] if len(sys.argv) > 1 else "data/techo-ai-letter.json"
+OUT_FILE = sys.argv[2] if len(sys.argv) > 2 else "results.local.json"
 ANCHOR_FILE = sys.argv[3] if len(sys.argv) > 3 else None
-DATA = json.load(open(IN_FILE, encoding="utf-8"))
+DATA = json.loads(Path(IN_FILE).read_text(encoding="utf-8"))
 
 ANCHORS = {
-    5: ["ぜひ使いたいです。お金を払ってでもすぐに始めたいです。",
+    5: [
+        "ぜひ使いたいです。お金を払ってでもすぐに始めたいです。",
         "これは自分にぴったりだと思います。必ず購入します。",
-        "とても魅力的です。迷わず申し込みます。"],
-    4: ["いいと思います。たぶん購入するでしょう。",
+        "とても魅力的です。迷わず申し込みます。",
+    ],
+    4: [
+        "いいと思います。たぶん購入するでしょう。",
         "気に入りました。買う可能性は高いです。",
-        "前向きに検討します。価格も妥当だと思います。"],
-    3: ["どちらとも言えません。少し興味はありますが迷います。",
+        "前向きに検討します。価格も妥当だと思います。",
+    ],
+    3: [
+        "どちらとも言えません。少し興味はありますが迷います。",
         "まあまあです。様子を見て考えます。",
-        "内容次第です。まず試してみないと判断できません。"],
-    2: ["あまり魅力を感じません。たぶん買いません。",
+        "内容次第です。まず試してみないと判断できません。",
+    ],
+    2: [
+        "あまり魅力を感じません。たぶん買いません。",
         "自分には合わない気がします。購入は見送ると思います。",
-        "価格が高いと感じます。今のところは要りません。"],
-    1: ["絶対に買いません。全く興味がありません。",
+        "価格が高いと感じます。今のところは要りません。",
+    ],
+    1: [
+        "絶対に買いません。全く興味がありません。",
         "お金を払う価値はないと思います。",
-        "論外です。利用するつもりは一切ありません。"],
+        "論外です。利用するつもりは一切ありません。",
+    ],
 }
 
 if ANCHOR_FILE:
-    _raw = json.load(open(ANCHOR_FILE, encoding="utf-8"))
+    _raw = json.loads(Path(ANCHOR_FILE).read_text(encoding="utf-8"))
     ANCHORS = {int(k): v for k, v in _raw.items()}
 
 TEMPERATURE = 10  # paper: p(k) proportional to sim^T
+
 
 def main():
     model = TextEmbedding(model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
@@ -66,21 +79,25 @@ def main():
         w = np.power(np.clip(level_sim, 0.01, None), TEMPERATURE)
         pmf = w / w.sum()
         expected = float(np.dot(pmf, np.arange(1, 6)))
-        results.append({
-            "persona_id": r["persona_id"],
-            "segment": personas[r["persona_id"]]["segment"],
-            "price": r["price"],
-            "level_sim": [round(x, 3) for x in level_sim],
-            "pmf": [round(float(x), 3) for x in pmf],
-            "expected_score": round(expected, 2),
-            "text": r["text"],
-        })
+        results.append(
+            {
+                "persona_id": r["persona_id"],
+                "segment": personas[r["persona_id"]]["segment"],
+                "price": r["price"],
+                "level_sim": [round(x, 3) for x in level_sim],
+                "pmf": [round(float(x), 3) for x in pmf],
+                "expected_score": round(expected, 2),
+                "text": r["text"],
+            }
+        )
 
     def agg(rows):
         pmf = np.mean([r["pmf"] for r in rows], axis=0)
-        return {"n": len(rows),
-                "mean_score": round(float(np.mean([r["expected_score"] for r in rows])), 2),
-                "dist_pct": [round(float(x) * 100, 1) for x in pmf]}
+        return {
+            "n": len(rows),
+            "mean_score": round(float(np.mean([r["expected_score"] for r in rows])), 2),
+            "dist_pct": [round(float(x) * 100, 1) for x in pmf],
+        }
 
     summary = {}
     for price in DATA["prices"]:
@@ -92,8 +109,12 @@ def main():
             summary[f"{seg}@{price}"] = agg(rows)
 
     out = {"concept": DATA["concept"], "summary": summary, "results": results}
-    json.dump(out, open(OUT_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    target = Path(OUT_FILE)
+    if target.is_symlink() or target.exists() and any(target.samefile(p) for p in (IN_FILE, ANCHOR_FILE) if p):
+        raise SystemExit("Choose an output file separate from the input and anchors")
+    target.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
+
 
 if __name__ == "__main__":
     main()

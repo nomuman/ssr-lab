@@ -1,50 +1,36 @@
-# Contributing
+# Contributing a price comparison
 
-## Adding a new concept dataset
-
-Concepts live in `data/`. Each concept is three files:
+Each concept has three files. Use the same slug for each one. The [protein subscription](data/protein-subscription.json) is a complete example.
 
 | File | Contents |
-|---|---|
-| `data/<slug>.json` | `concept`, `prices` (exactly 2, ascending), `personas`, `responses` |
-| `data/<slug>.gold.json` | `{"<persona_id>@<price>": <1-5>}` for every response |
-| `data/<slug>.extracts.json` | `{"<persona_id>@<price>": "<intent in one sentence>"}` for every response |
+| --- | --- |
+| `data/<slug>.json` | A concept, two prices in ascending order, personas, and one answer per persona and price |
+| `data/<slug>.gold.json` | A reference rating for each answer, keyed by `<persona_id>@<price>` |
+| `data/<slug>.extracts.json` | A one-sentence statement of intent under the same key |
 
-Guidelines:
+Use synthetic personas with distinct IDs. The original concepts each have 10–12 personas. Keep the offer the same at both prices. Preserve conditions such as “only if the trial is free” in the answer and in its summary. Omit personal details and external review text.
 
-- **Personas**: 10-12 per concept, genuinely diverse (age, segment, budget
-  sensitivity, category involvement). Each persona answers at both prices.
-- **Responses**: natural consumer free text, 1-4 sentences. Aim for a mix —
-  roughly 30% positive, 30% negative, 40% conditional/mixed. Include
-  realistic noise: polite negations, topic drift, conditions ("if the trial
-  is free…"). The messiness is the point; a dataset of clean answers tests
-  nothing.
-- **Gold labels**: judge the text as written, with this rubric —
-  1 = absolutely not / out of the question, 2 = probably won't, 3 = unsure /
-  would try first / conditional, 4 = probably will, 5 = definitely / right away.
-  Label what the text says, not what the persona "should" feel.
-- **Extracts**: one sentence stating the purchase intent only, stripped of
-  reasons and topic drift.
+## Assign a reference rating
 
-Validate before submitting:
+Read the actual wording in each answer. A persona's profile is insufficient to assign a rating. Describe the labelling process in the pull request. The existing reference ratings were assigned by a language model.
 
-```bash
+| Rating | Meaning |
+| --- | --- |
+| 1 | Rules out the offer |
+| 2 | Probably declines |
+| 3 | Unsure, wants to try first, or depends on conditions |
+| 4 | Probably accepts |
+| 5 | Will buy or subscribe immediately |
+
+## Verify the change
+
+Run from the repository root with Python 3.10+ and Node.js 20+.
+
+```sh
 python -m unittest discover -s tests
+node --test tests/demo.test.cjs
 ```
 
-## Running the benchmark
+For the scoring comparison, run `uv run --locked python benchmark.py`. The output in `benchmark.local.json` includes per-concept scores, price inversions and a calibration transfer check. Keep the six-concept snapshot for round 6. The `--round6` flag limits the run to those concepts.
 
-```bash
-uv run --with fastembed --with numpy python benchmark.py
-```
-
-This scores every concept with the main methods and tests whether a
-calibration fitted on one group of concepts transfers to another.
-Results land in `benchmark_results.json`.
-
-## Honesty rules
-
-- Gold labels in this repo are lab-authored readings, not a real consumer
-  panel. Never describe them as measured human data.
-- Report failures in `REPORT.md` with the same prominence as wins.
-- Calibration coefficients are dataset-specific until transfer is shown.
+Include the cohort, model, anchors and metric definitions when reporting results. If a high score conflicts with a refusal, include the wording of the synthetic example. Any run with external reviews must keep those files local. See the [validation steps](validation/README.md).
