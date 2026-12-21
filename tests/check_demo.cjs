@@ -38,6 +38,26 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await back.isVisible(), false);
     await page.locator("#prev").click();
     assert.equal(await back.isVisible(), false);
+    const example = await first.inputValue();
+    await second.fill("");
+    await page.locator("#next").click();
+    assert.ok(await back.isVisible());
+    await back.click();
+    assert.equal(await first.inputValue(), example);
+    assert.equal(await second.inputValue(), "");
+    assert.ok(await page.locator("#metric-a").isVisible());
+    assert.ok(await page.locator("#metric-b").isHidden());
+
+    await page.locator("#next").click();
+    const another = await second.inputValue();
+    await back.click();
+    await second.fill(another);
+    await page.locator("#next").click();
+    await page.locator("#swap").click();
+    await back.click();
+    assert.equal(await first.inputValue(), example);
+    assert.equal(await second.inputValue(), another);
+    assert.ok(await page.locator("#metric-b").isVisible());
     assert.deepEqual(external, []);
     assert.equal(page.url(), url);
   });

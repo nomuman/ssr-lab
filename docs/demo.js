@@ -6,7 +6,7 @@ const lookup = new Map(examples.flatMap((pair) => pair.answers.map(({ text, sims
 const selected = () => fields.map((field) => field.value.trim());
 const power = () => Number(el("power").value);
 const format = (number) => number.toFixed(2);
-const state = { last: 0, level: 2, answers: [], results: [], worker: null, reference: null, pending: false };
+const state = { edited: false, last: 0, level: 2, answers: [], results: [], worker: null, reference: null, pending: false };
 let draft = null;
 let waitTimer;
 let copyTimer;
@@ -150,8 +150,9 @@ function changed() {
   drawControls();
 }
 function choose(index, exponent = power()) {
-  if (selected().some(hasOwnText)) {
-    draft = { values: fields.map((field) => field.value), answers: state.answers, power: power() };
+  if (state.edited) {
+    draft = { values: fields.map((field) => field.value), answers: state.answers, power: power(), preset: el("preset").value };
+    state.edited = false;
   }
   el("power").value = exponent;
   const pair = examples[(index + examples.length) % examples.length];
@@ -260,6 +261,7 @@ labels.forEach((label, i) => {
   document.querySelector(".levels").append(button);
 });
 function editAnswers() {
+  state.edited = selected().some(Boolean);
   draft = null;
   changed();
 }
@@ -282,8 +284,9 @@ el("restore").onclick = () => {
   fields.forEach((field, i) => (field.value = draft.values[i]));
   el("power").value = draft.power;
   state.answers = draft.answers;
+  state.edited = true;
+  el("preset").value = draft.preset;
   draft = null;
-  el("preset").value = "";
   render();
   drawControls();
   fields[0].focus();
