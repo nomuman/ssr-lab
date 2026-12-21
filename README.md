@@ -12,6 +12,8 @@ This repository tests one way to turn free text into five weighted ratings. It i
 
 Open [docs/demo.html](docs/demo.html) in a browser from a local checkout. Six pairs of example answers work offline. Change the wording to compare your own answers. Loading the model for custom text is optional and fetches about 163 MB from jsDelivr and Hugging Face. The page computes embeddings in a browser worker. Only the numeric results go to the clipboard when you copy.
 
+After switching to an example, choose **入力に戻る** to recover your answers and scores. Editing an answer, clearing both fields or leaving the page discards the temporary copy.
+
 The demo uses quantized multilingual MiniLM. The Python experiments below use multilingual MPNet. Their scores can differ even for identical text.
 
 ## Run the Python experiments
@@ -31,6 +33,14 @@ The following checks run without downloading a model. The browser tests use Node
 ```sh
 python -m unittest discover -s tests
 node --test tests/demo.test.cjs
+```
+
+To check the editor in Chromium and WebKit, run
+
+```sh
+npm install --prefix .local --no-save playwright@1.65.2
+.local/node_modules/.bin/playwright install --only-shell chromium webkit
+NODE_PATH="$PWD/.local/node_modules" node tests/check_demo.cjs
 ```
 
 For agent use, see the [standalone scorer and input format](skills/semantic-similarity-rating/SKILL.md). Install it with `npx skills add nomuman/ssr-lab` or copy the [skill directory](skills/semantic-similarity-rating/) into a compatible agent. The scorer runs locally. Check how your agent handles text before sharing responses with it.

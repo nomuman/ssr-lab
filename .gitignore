@@ -5,6 +5,7 @@ validation/*.jsonl
 validation/*.parquet
 *.egg-info/
 .venv/
+/.local/
 build/
 dist/
 /*.local.json
