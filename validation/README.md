@@ -20,7 +20,7 @@ printf '%s  %s\n' bf06d5969bff93ecd4a6d4b330643761ce108b42e9b8a894cf82c9df02a085
 
 ## Run the experiments
 
-Use Python 3.10 or newer and uv. The first run downloads the embedding models. Run from the repository root. The scripts write `validation/marc_ja_results.local.json` and `validation/round8_results.local.json`. Each run replaces the corresponding local output after computation finishes. The tracked snapshots stay unchanged.
+Use Python 3.11 or newer and uv. The first run downloads the embedding models. Run from the repository root. The scripts write `validation/marc_ja_results.local.json` and `validation/round8_results.local.json`. Each run replaces the corresponding local output after computation finishes. The tracked snapshots stay unchanged.
 
 ```sh
 uv run --locked --extra validation python -m validation.validate_marc_ja

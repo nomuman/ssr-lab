@@ -20,7 +20,9 @@
 
 ## Pythonで再現する
 
-Python 3.10以上とuvを用意し、リポジトリのルートで実行します。最初の採点時に約1.1 GBのモデルを取得します。
+Python 3.11以上とuvを使います。最初の採点時に約1.1 GBのモデルを取得します。
+
+Python 3.10で使っていた場合は、リポジトリのルートで `uv sync --locked --python 3.11` を実行し、このプロジェクトの仮想環境を作り直します。回答データとブラウザ版はそのまま使えます。
 
 ```sh
 uv run --locked python ssr_lab.py score data/protein-subscription.json

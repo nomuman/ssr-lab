@@ -8,5 +8,4 @@ validation/*.parquet
 /.local/
 build/
 dist/
-/*.local.json
-/validation/*.local.json
+*.local.json
