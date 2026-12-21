@@ -10,9 +10,9 @@ This repository tests one way to turn free text into five weighted ratings. It i
 
 ## Try it
 
-Open [docs/demo.html](docs/demo.html) in a browser from a local checkout. Six pairs of example answers work offline. Change the wording to compare your own answers. Loading the model for custom text is optional and fetches about 163 MB from jsDelivr and Hugging Face. The page computes embeddings in a browser worker. Only the numeric results go to the clipboard when you copy.
+Open [docs/demo.html](docs/demo.html) in a browser from a local checkout. Six pairs of example answers work offline. Choose **自由入力** to start with blank fields. You can enter one or two answers of up to 120 characters each. If you paste a longer answer, the editor keeps the full text and shows how many characters to cut. Loading the model for custom text is optional and fetches about 163 MB from jsDelivr and Hugging Face. The page computes embeddings in a browser worker. Only the numeric results go to the clipboard when you copy.
 
-After switching to an example, choose **入力に戻る** to recover your answers and scores. Editing an answer, clearing both fields or leaving the page discards the temporary copy.
+After switching to an example, choose **入力に戻る** to recover your answers, scores, exponent and selected reference group. Editing an answer, clearing both fields or leaving the page discards the temporary copy.
 
 The demo uses quantized multilingual MiniLM. The Python experiments below use multilingual MPNet. Their scores can differ even for identical text.
 
