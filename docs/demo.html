@@ -43,7 +43,7 @@
     <main class="wrap" id="main">
       <div class="intro">
         <h1>自由回答を比べる</h1>
-        <p>「買わない」から「買いたい」までの5段階で、回答と基準文の近さを調べます。</p>
+        <p>1は「買わない」、5は「買いたい」。基準文との近さで比べます。</p>
       </div>
       <noscript>例文を切り替えたり計算したりするには JavaScript を有効にしてください。</noscript>
       <div id="worksheet" hidden>
@@ -52,7 +52,7 @@
             <div class="selector">
               <label class="small" for="preset">例文</label>
               <select id="preset">
-                <option value="" disabled>自由入力</option>
+                <option value="">自由入力</option>
               </select>
               <div class="pager">
                 <button type="button" id="prev" aria-label="前の例文">
@@ -68,26 +68,28 @@
               <textarea
                 aria-label="回答 A"
                 id="a"
-                maxlength="120"
+                aria-describedby="limit-a"
                 rows="3"
                 spellcheck="false"
                 autocorrect="off"
                 autocomplete="off"
-                placeholder="回答を入力してください"
+                placeholder="回答を入力（各120文字まで）"
               ></textarea>
+              <span class="limit" id="limit-a" aria-live="polite"></span>
             </label>
             <label class="answer b"
               ><span class="mark">B</span>
               <textarea
                 aria-label="回答 B"
                 id="b"
-                maxlength="120"
+                aria-describedby="limit-b"
                 rows="3"
                 spellcheck="false"
                 autocorrect="off"
                 autocomplete="off"
                 placeholder="もう一つの回答（任意）"
               ></textarea>
+              <span class="limit" id="limit-b" aria-live="polite"></span>
             </label>
             <div class="edit-actions">
               <button id="swap">
@@ -107,9 +109,7 @@
                 <button id="stop" hidden>処理を中止</button>
               </div>
               <p id="notice" role="status" aria-atomic="true"></p>
-              <p class="hint" id="hint">
-                例文はすぐに比較できます。文を書き替えると、自分の回答でも試せます。
-              </p>
+              <p class="hint" id="hint"></p>
               <button id="unload" hidden>モデルを閉じる</button>
             </div>
           </section>
@@ -147,8 +147,9 @@
               <div class="scale" aria-hidden="true">
                 <span>買わない</span><span>迷う</span><span>買いたい</span>
               </div>
+              <p id="price-note" hidden>「契約は見送ります」は断りの文です。高い点が付いた理由を段階4と5の基準文で確かめてください。</p>
               <p class="reading">
-                点数は分布の平均（1〜5）です。棒を押すと、各段階の重みを決めた基準文を読めます。
+                点数は分布の平均です。棒を選ぶと、その段階の基準文6件と回答との近さが分かります。
               </p>
             </div>
           </section>
@@ -186,6 +187,7 @@
                 </tr>
               </tfoot>
             </table>
+            <button id="back-to-chart" type="button">グラフに戻る</button>
           </div>
         </details>
       </div>
@@ -194,14 +196,14 @@
         <div>
           <p>
             回答と基準文を多言語モデル MiniLM
-            でベクトルに変換し、文同士の近さをコサイン類似度で測ります。各段階の6文で平均を取り、0.01を下限にしてT乗します。5つの値の合計が100%になるように調整したのがグラフです。
+            でベクトルに変換し、文同士の近さをコサイン類似度で測ります。各段階の6文で平均を取り、0.01を下限にしてT乗します。5つの値を合計が100%になるように換算し、各段階の数値（1〜5）にその割合を掛けて足すと、グラフの上の点数になります。
           </p>
           <p>
             「月980円なら高いので、契約は見送ります。」は、断っているのに初期設定で4.23です。<a
               href="#worksheet"
               id="try-failure"
               >「値上げへの反応」で確かめる</a
-            >ときは、元の文と数値を見比べてください。
+            >
           </p>
           <p>
             例文には計算済みの類似度を使います。自由入力は各120文字まで。必要なファイルを取得した後、回答はこのブラウザ内で計算し、サイトから外部に送信したり保存したりしません。実際の購入率は測れません。Python

@@ -82,6 +82,10 @@ function render() {
   el("visual").hidden = !hasData;
   el("copy").hidden = !hasData;
   el("placeholder").hidden = hasData;
+  el("detail").hidden = !hasData;
+  document.querySelector(".adjust").hidden = !hasData;
+  const refusal = examples[priceExample].answers[1].text;
+  el("price-note").hidden = !hasData || !selected().includes(refusal);
   state.results = state.answers.map((sims) => (sims ? SSR.score(sims, power()) : null));
   const [left, right] = state.results;
   const spoken = [];
@@ -105,31 +109,52 @@ function render() {
 
 const hasOwnText = (text) => text && !lookup.has(text);
 
+const answerLimit = 120;
+const lengthOf = (field) => Array.from(field.value).length;
+const overLimit = (field) => lengthOf(field) > answerLimit;
+
+function showLength(field) {
+  const count = lengthOf(field);
+  const extra = count - answerLimit;
+  const label = el("limit-" + field.id);
+  label.textContent = extra > 0
+    ? `あと${extra}文字減らしてください`
+    : extra >= -20 ? `${count} / ${answerLimit}` : "";
+  if (extra > 0) field.setAttribute("aria-invalid", "true");
+  else field.removeAttribute("aria-invalid");
+  return extra > 0;
+}
+
 function drawControls(message = "") {
-  const custom = selected().some(hasOwnText);
+  const texts = selected();
+  const invalid = fields.map(showLength).some(Boolean);
+  const custom = texts.some(hasOwnText);
   el("restore").hidden = !draft;
   const ready = !!state.reference;
   const active = state.pending;
   const saved = state.answers.some(Boolean);
-  const empty = selected().every((text) => !text);
-  el("controls").hidden = !custom || saved;
+  const empty = !texts.some(Boolean);
+  el("controls").hidden = !custom || saved || invalid;
   el("network").hidden = ready || active;
   el("run").hidden = active;
   el("run").textContent = ready ? "この端末で計算" : "モデルを読み込んで計算";
   el("stop").hidden = !active;
   el("unload").hidden = !ready || active;
   el("notice").textContent = message;
-  el("hint").textContent =
-    custom || ready || empty
-      ? "回答は各120文字まで。ブラウザ内で計算し、回答を送信・保存しません。"
-      : "例文は通信なしで比較できます。文を書き替えると、自分の回答でも試せます。";
-  el("waiting").textContent = empty
-    ? "回答を入力するか、例文を選んでください。"
-    : active
-      ? "計算が終わると、ここに分布が表示されます。"
-      : "入力した回答はまだ計算していません。";
-  el("swap").disabled = el("clear").disabled = empty;
+  el("hint").textContent = custom || ready || empty
+    ? "各120文字まで。回答はこのページで計算し、外部に送りません。"
+    : "例文は通信不要です。「自由入力」で自分の回答を試せます。";
+  el("waiting").textContent = invalid
+    ? "文字数を調整すると計算できます。"
+    : empty
+      ? "回答は1つだけでも計算できます。"
+      : active
+        ? "計算が終わると、ここに分布が表示されます。"
+        : "入力した回答はまだ計算していません。";
+  el("swap").hidden = empty;
+  el("clear").hidden = fields.every((field) => !field.value);
 }
+
 function closeModel(message = "") {
   clearTimeout(waitTimer);
   state.worker?.terminate();
@@ -144,14 +169,21 @@ function changed() {
   const index = examples.findIndex(({ answers }) => answers.every(({ text }, i) => text === texts[i]));
   el("preset").value = index < 0 ? "" : String(index);
   if (index >= 0) state.last = index;
-  const missing = texts.some(hasOwnText);
+  const missing = texts.some(hasOwnText) || fields.some(overLimit);
   state.answers = texts.map((text) => (missing ? null : (lookup.get(text) ?? null)));
   render();
   drawControls();
 }
 function choose(index, exponent = power()) {
   if (state.edited) {
-    draft = { values: fields.map((field) => field.value), answers: state.answers, power: power(), preset: el("preset").value };
+    draft = {
+      values: fields.map((field) => field.value),
+      answers: state.answers,
+      power: power(),
+      preset: el("preset").value,
+      level: state.level,
+      open: el("detail").open,
+    };
     state.edited = false;
   }
   el("power").value = exponent;
@@ -166,7 +198,7 @@ function failure() {
 }
 function calculate() {
   if (state.pending) return;
-  if (!selected().some(Boolean)) return;
+  if (!selected().some(Boolean) || fields.some(overLimit)) return;
   state.pending = true;
   const task = () => {
     drawControls("回答を計算しています…");
@@ -267,7 +299,11 @@ function editAnswers() {
 }
 
 fields.forEach((field) => field.addEventListener("input", editAnswers));
-el("preset").onchange = (event) => choose(Number(event.target.value));
+el("preset").onchange = (event) => {
+  if (event.target.value !== "") choose(Number(event.target.value));
+  else if (draft) restore();
+  else clearAnswers();
+};
 el("prev").onclick = () => choose(state.last - 1);
 el("next").onclick = () => choose(state.last + 1);
 el("swap").onclick = () => {
@@ -279,10 +315,12 @@ el("swap").onclick = () => {
     drawControls();
   } else changed();
 };
-el("restore").onclick = () => {
+function restore() {
   if (!draft) return;
   fields.forEach((field, i) => (field.value = draft.values[i]));
   el("power").value = draft.power;
+  state.level = draft.level;
+  el("detail").open = draft.open;
   state.answers = draft.answers;
   state.edited = true;
   el("preset").value = draft.preset;
@@ -290,11 +328,20 @@ el("restore").onclick = () => {
   render();
   drawControls();
   fields[0].focus();
-};
-el("clear").onclick = () => {
+}
+
+function clearAnswers() {
   fields.forEach((field) => (field.value = ""));
   editAnswers();
   fields[0].focus();
+}
+
+el("restore").onclick = restore;
+el("clear").onclick = clearAnswers;
+el("back-to-chart").onclick = () => {
+  const bar = el("bars").children[state.level];
+  bar.focus({ preventScroll: true });
+  el("chart-title").scrollIntoView({ block: "start" });
 };
 el("copy").onclick = copyNumbers;
 el("power").oninput = render;
