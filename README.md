@@ -18,7 +18,9 @@ The demo uses quantized multilingual MiniLM. The Python experiments below use mu
 
 ## Run the Python experiments
 
-From the repository root, use Python 3.10 or later and uv. The first scoring run downloads the model, about 1.1 GB.
+Use Python 3.11 or later and uv. The first scoring run downloads about 1.1 GB of model files.
+
+If your checkout uses Python 3.10, run `uv sync --locked --python 3.11` from the repository root. This replaces the project's virtual environment. Your data and the browser demo are unchanged.
 
 ```sh
 uv run --locked python ssr_lab.py score data/protein-subscription.json

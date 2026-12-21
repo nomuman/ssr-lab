@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Use Python 3.11 or later for scoring and validation. The lockfile now uses FastEmbed 0.10.0 on all supported Python versions.
 - Compare two responses with six offline pairs. Custom input loads a pinned MiniLM model on request.
 - Use average ranks for tied ratings and publish the corrected coefficients. Record the sampling procedure in place of individual review IDs.
 - Separate local benchmark output from the recorded six-concept run.

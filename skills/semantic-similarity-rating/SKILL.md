@@ -28,14 +28,14 @@ Give each response a unique ID. For a lab dataset, the combination of persona an
 
 ## Run the scorer
 
-From this skill directory, run the included example first. The first run retrieves the Python dependencies and the multilingual MPNet model. The scorer computes embeddings locally. The agent you use to prepare the input may have its own data handling settings.
+Run the included example from this skill directory with uv and Python 3.11 or later. The first run retrieves the Python dependencies and the multilingual MPNet model. The scorer computes embeddings locally. The agent you use to prepare the input may have its own data handling settings.
 
 ```sh
-uv run --with fastembed --with numpy python scripts/ssr_score.py assets/example_responses.json \
-  --anchors purchase_ja --mode ensemble --out scores.json
+uv run --no-project --python '>=3.11' --with fastembed==0.10.0 --with numpy python scripts/ssr_score.py assets/example_responses.json \
+  --anchors purchase_ja --mode ensemble --out scores.local.json
 ```
 
-Replace the example path with your JSON file. Use a separate file for `--out`. The command prints the group summaries. The output file also contains the IDs, groups, segment labels if present, scores, distribution weights (`pmf`) and actual mode for each response.
+Keep real responses and results outside a public checkout. In this repository, Git ignores files ending in `.local.json`. Use a separate path for `--out`. The command prints the group summaries. The output file also contains the IDs, groups, segment labels if present, scores, distribution weights (`pmf`) and actual mode for each response.
 
 - `whole` scores each full answer. Start here for review text.
 - `extract` scores the short intent statement.

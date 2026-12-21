@@ -24,7 +24,7 @@ Read the actual wording in each answer. A persona's profile is insufficient to a
 
 ## Verify the change
 
-Run from the repository root with Python 3.10+ and Node.js 20+.
+Run from the repository root with Python 3.11+ and Node.js 20+.
 
 ```sh
 python -m unittest discover -s tests
