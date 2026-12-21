@@ -288,6 +288,7 @@ textarea::placeholder {
   color: #686e77;
 }
 .edit-actions {
+  flex-wrap: wrap;
   justify-content: space-between;
   margin: 0.45rem -0.45rem 0.75rem;
 }

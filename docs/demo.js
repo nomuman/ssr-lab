@@ -7,6 +7,7 @@ const selected = () => fields.map((field) => field.value.trim());
 const power = () => Number(el("power").value);
 const format = (number) => number.toFixed(2);
 const state = { last: 0, level: 2, answers: [], results: [], worker: null, reference: null, pending: false };
+let draft = null;
 let waitTimer;
 let copyTimer;
 
@@ -102,8 +103,11 @@ function render() {
   pressLevel(state.level);
 }
 
+const hasOwnText = (text) => text && !lookup.has(text);
+
 function drawControls(message = "") {
-  const custom = selected().some((value) => value && !lookup.has(value));
+  const custom = selected().some(hasOwnText);
+  el("restore").hidden = !draft;
   const ready = !!state.reference;
   const active = state.pending;
   const saved = state.answers.some(Boolean);
@@ -140,12 +144,16 @@ function changed() {
   const index = examples.findIndex(({ answers }) => answers.every(({ text }, i) => text === texts[i]));
   el("preset").value = index < 0 ? "" : String(index);
   if (index >= 0) state.last = index;
-  const missing = texts.some((text) => text && !lookup.has(text));
+  const missing = texts.some(hasOwnText);
   state.answers = texts.map((text) => (missing ? null : (lookup.get(text) ?? null)));
   render();
   drawControls();
 }
-function choose(index) {
+function choose(index, exponent = power()) {
+  if (selected().some(hasOwnText)) {
+    draft = { values: fields.map((field) => field.value), answers: state.answers, power: power() };
+  }
+  el("power").value = exponent;
   const pair = examples[(index + examples.length) % examples.length];
   fields.forEach((field, i) => (field.value = pair.answers[i].text));
   changed();
@@ -251,22 +259,38 @@ labels.forEach((label, i) => {
   button.onclick = () => pressLevel(i);
   document.querySelector(".levels").append(button);
 });
-fields.forEach((field) => field.addEventListener("input", changed));
+function editAnswers() {
+  draft = null;
+  changed();
+}
+
+fields.forEach((field) => field.addEventListener("input", editAnswers));
 el("preset").onchange = (event) => choose(Number(event.target.value));
 el("prev").onclick = () => choose(state.last - 1);
 el("next").onclick = () => choose(state.last + 1);
 el("swap").onclick = () => {
   const [a, b] = fields;
   [a.value, b.value] = [b.value, a.value];
-  if (!state.pending && state.answers.some(Boolean) && selected().some((text) => text && !lookup.has(text))) {
+  if (!state.pending && state.answers.some(Boolean) && selected().some(hasOwnText)) {
     state.answers.reverse();
     render();
     drawControls();
   } else changed();
 };
+el("restore").onclick = () => {
+  if (!draft) return;
+  fields.forEach((field, i) => (field.value = draft.values[i]));
+  el("power").value = draft.power;
+  state.answers = draft.answers;
+  draft = null;
+  el("preset").value = "";
+  render();
+  drawControls();
+  fields[0].focus();
+};
 el("clear").onclick = () => {
   fields.forEach((field) => (field.value = ""));
-  changed();
+  editAnswers();
   fields[0].focus();
 };
 el("copy").onclick = copyNumbers;
@@ -280,10 +304,10 @@ el("run").onclick = calculate;
 el("stop").onclick = () => closeModel("処理を中止しました。");
 el("unload").onclick = () => closeModel("モデルを閉じました。");
 const priceExample = examples.findIndex(({ title }) => title === "値上げへの反応");
-el("try-failure").onclick = () => {
-  el("power").value = 10;
-  choose(priceExample);
-};
-window.addEventListener("pagehide", () => closeModel());
+el("try-failure").onclick = () => choose(priceExample, 10);
+window.addEventListener("pagehide", () => {
+  draft = null;
+  closeModel();
+});
 choose(location.hash === "#price" ? priceExample : 0);
 el("worksheet").hidden = false;

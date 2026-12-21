@@ -14,6 +14,8 @@
 
 自分で書いた文を使うときは、ボタンを押して必要なファイルを取得します。jsDelivr と Hugging Face から約163 MBを読み込み、ブラウザ内で計算します。コピー操作でクリップボードに入るのは数値と見出しだけです。
 
+例文に切り替えたあとも「入力に戻る」で直前の回答と計算結果に戻れます。回答を書き替えるか、「両方消す」を押すか、ページを離れると控えは消えます。
+
 デモは量子化した多言語 MiniLM、以下のPython実験は多言語 MPNet を使っています。同じ文章でも数値が変わります。
 
 ## Pythonで再現する
@@ -33,6 +35,14 @@ uv run --locked python benchmark.py --round6
 ```sh
 python -m unittest discover -s tests
 node --test tests/demo.test.cjs
+```
+
+入力欄の操作は Chromium と WebKit で確認できます。
+
+```sh
+npm install --prefix .local --no-save playwright@1.65.2
+.local/node_modules/.bin/playwright install --only-shell chromium webkit
+NODE_PATH="$PWD/.local/node_modules" node tests/check_demo.cjs
 ```
 
 エージェントから使う場合は `npx skills add nomuman/ssr-lab` でインストールするか、[スキルのディレクトリ](skills/semantic-similarity-rating/)をコピーします。[回答ファイルの形式と実行例](skills/semantic-similarity-rating/SKILL.md)もあります。採点用スクリプトは手元で動きます。回答を整えるために別のエージェントに渡す場合は、そのサービスのデータの扱いを確認してください。
