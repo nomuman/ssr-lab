@@ -56,12 +56,15 @@ function makeBar(level) {
     if (!result) return;
     const percent = SSR.distribute(result.weights)[level].toFixed(1);
     const col = node("span", undefined, "col " + fields[index].id);
-    col.style.height = percent + "%";
+    col.style.setProperty("--percent", percent + "%");
+    col.dataset.answer = fields[index].id.toUpperCase();
     col.append(node("span", percent, "value"));
     description.push(fields[index].id.toUpperCase() + " " + percent + "%");
     group.append(col);
   });
-  button.append(group, node("span", level + 1, "tick"));
+  const tick = node("span", level + 1, "tick");
+  tick.dataset.label = labels[level];
+  button.append(group, tick);
   button.setAttribute("aria-label", description.join("、") + "、基準文を見る");
   button.onclick = () => pressLevel(level, true);
   return button;

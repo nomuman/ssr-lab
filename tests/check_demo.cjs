@@ -4,6 +4,50 @@ const { pathToFileURL } = require("node:url");
 const { chromium, webkit } = require("playwright");
 
 for (const engine of [chromium, webkit]) {
+  test(`${engine.name()} fits both scores and their difference with large text`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL("docs/demo.html").href);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    for (const width of [1280, 720, 390, 320]) {
+      await page.setViewportSize({ width, height: 720 });
+      const fits = await page.evaluate(() => {
+        const { left, right } = document.querySelector(".metrics").getBoundingClientRect();
+        return [...document.querySelectorAll(".metrics strong")].every((score) => {
+          const box = score.getBoundingClientRect();
+          return box.width > 0 && box.left >= left - 1 && box.right <= right + 1;
+        });
+      });
+      assert.ok(fits, `scores at ${width}px`);
+      await page.locator("#power").press("Home");
+      const separate = await page.locator("#bars .value").evaluateAll((labels) => {
+        const boxes = labels.map((label) => label.getBoundingClientRect());
+        return boxes.every((a, index) =>
+          boxes.slice(index + 1).every((b) =>
+            a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+          )
+        );
+      });
+      assert.ok(separate, `percentages at ${width}px`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    }
+    const columns = await page.locator("#bars .col").evaluateAll((items) =>
+      items.map((item) => ({
+        value: parseFloat(item.textContent),
+        width: parseFloat(getComputedStyle(item, "::after").width),
+      })),
+    );
+    assert.equal(columns.length, 10);
+    assert.ok(columns.every(({ value, width }) => (value === 0 ? width === 0 : width > 0)));
+    await page.locator("#next").click();
+    await page.locator(".plot button").first().click();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.goto(pathToFileURL("docs/index.html").href);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  });
+
   test(`${engine.name()} opens scoring notes on demand and labels draft deletion`, async (t) => {
     const browser = await engine.launch();
     t.after(() => browser.close());
