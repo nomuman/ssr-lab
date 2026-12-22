@@ -43,9 +43,8 @@
     <main class="wrap" id="main">
       <div class="intro">
         <h1>自由回答を比べる</h1>
-        <p>1は「買わない」、5は「買いたい」。基準文との近さで比べます。</p>
       </div>
-      <noscript>例文を切り替えたり計算したりするには JavaScript を有効にしてください。</noscript>
+      <noscript>計算には JavaScript が必要です。</noscript>
       <div id="worksheet" hidden>
         <div class="sheet">
           <section class="editor" aria-label="回答の入力">
@@ -73,7 +72,7 @@
                 spellcheck="false"
                 autocorrect="off"
                 autocomplete="off"
-                placeholder="回答を入力（各120文字まで）"
+                placeholder="回答を入力"
               ></textarea>
               <span class="limit" id="limit-a" aria-live="polite"></span>
             </label>
@@ -95,7 +94,7 @@
               <button id="swap">
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                   <path d="M7 20V4m-5 5 5-5 5 5m5-5v16m5-5-5 5-5-5" /></svg
-                >入れ替える
+                >入れ替え
               </button>
               <button id="restore" hidden>入力に戻る</button>
               <button id="clear">両方消す</button>
@@ -103,7 +102,7 @@
             <div id="local">
               <div id="controls" hidden>
                 <p id="network">
-                  自由入力の計算には、jsDelivr と Hugging Face からモデルなど約163 MBを取得します。
+                  初回は jsDelivr と Hugging Face から約163 MBを取得します。
                 </p>
                 <button id="run" class="primary" aria-describedby="network">モデルを読み込んで計算</button>
                 <button id="stop" hidden>処理を中止</button>
@@ -115,7 +114,7 @@
           </section>
           <section class="results" aria-labelledby="chart-title">
             <div class="result-head">
-              <h2 id="chart-title">5段階の分布</h2>
+              <h2 id="chart-title">購入意向との近さ</h2>
               <button id="copy" aria-label="回答を含めずに数値をコピー">
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                   <rect x="8" y="8" width="12" height="13" rx="1" />
@@ -147,9 +146,9 @@
               <div class="scale" aria-hidden="true">
                 <span>買わない</span><span>迷う</span><span>買いたい</span>
               </div>
-              <p id="price-note" hidden>「契約は見送ります」は断りの文です。高い点が付いた理由を段階4と5の基準文で確かめてください。</p>
+              <p id="price-note" hidden>「契約は見送ります」は断りの文です。点数は購入率を表しません。</p>
               <p class="reading">
-                点数は分布の平均です。棒を選ぶと、その段階の基準文6件と回答との近さが分かります。
+                棒を選ぶと基準文が開きます。
               </p>
             </div>
           </section>
@@ -159,11 +158,11 @@
             >分布の偏り <span>T = <output id="exponent" for="power">10</output></span></label
           >
           <input id="power" type="range" min="1" max="30" step="1" value="10" aria-describedby="power-info" />
-          <button id="reset">初期値に戻す</button>
-          <p id="power-info" class="small">Tを大きくすると、基準文に近い段階の重みが増します。</p>
+          <button id="reset">Tを戻す</button>
+          <p id="power-info" class="small">Tを上げると近い段階に偏ります。</p>
         </div>
         <details id="detail">
-          <summary>基準文と類似度を見る<span class="detail-caption">各段階に6文</span></summary>
+          <summary>基準文と類似度</summary>
           <div class="inside">
             <div class="levels" role="group" aria-label="基準文の段階"></div>
             <p id="level-name"></p>
@@ -191,27 +190,18 @@
           </div>
         </details>
       </div>
-      <section class="method" id="method" aria-labelledby="how">
-        <h2 id="how">計算方法</h2>
-        <div>
-          <p>
-            回答と基準文を多言語モデル MiniLM
-            でベクトルに変換し、文同士の近さをコサイン類似度で測ります。各段階の6文で平均を取り、0.01を下限にしてT乗します。5つの値を合計が100%になるように換算し、各段階の数値（1〜5）にその割合を掛けて足すと、グラフの上の点数になります。
-          </p>
-          <p>
-            「月980円なら高いので、契約は見送ります。」は、断っているのに初期設定で4.23です。<a
-              href="#worksheet"
-              id="try-failure"
-              >「値上げへの反応」で確かめる</a
-            >
-          </p>
-          <p>
-            例文には計算済みの類似度を使います。自由入力は各120文字まで。必要なファイルを取得した後、回答はこのブラウザ内で計算し、サイトから外部に送信したり保存したりしません。実際の購入率は測れません。Python
-            版の実験は別のモデル（MPNet）を使っています。
-          </p>
-          <a href="https://github.com/nomuman/ssr-lab/blob/master/README.ja.md">実験条件と結果を読む ↗</a>
+      <details class="calculation">
+        <summary>計算方法</summary>
+        <div id="method" class="inside">
+          <p>1は「買わない」、5は「買いたい」。回答との近さを測るため、各段階に6つの基準文を使います。</p>
+          <p>多言語 MiniLM で各文をベクトルに変換し、段階ごとにコサイン類似度を平均します。平均を0.01以上にしてT乗し、合計が100%になるように換算します。点数はその割合で重みを付けた1〜5の平均です。</p>
+          <p>購入率は測れません。断りの文が4.23になる例もあります。</p>
+          <a href="#worksheet" id="try-failure">断りの文で試す</a>
+          <p>例文は計算済みです。自由入力はブラウザ内で処理し、回答を送信・保存しません。Python版は別のモデル（MPNet）を使います。</p>
+          <a href="https://github.com/nomuman/ssr-lab/blob/master/README.ja.md">実験条件と結果 ↗</a>
         </div>
-      </section>
+      </details>
+
     </main>
     <script defer src="examples.js"></script>
     <script defer src="score.js"></script>

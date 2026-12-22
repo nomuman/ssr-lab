@@ -9,7 +9,14 @@ description = "Semantic Similarity Rating (SSR) experiments: turning LLM free-te
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
-dependencies = ["numpy", "fastembed>=0.10.0"]
+dependencies = [
+    "numpy",
+    "fastembed>=0.10.0",
+    "Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05",
+]
+
+[tool.uv.config-settings-package]
+pillow = { jpeg2000 = "disable" }
 
 [project.optional-dependencies]
 validation = ["pyarrow>=16"]

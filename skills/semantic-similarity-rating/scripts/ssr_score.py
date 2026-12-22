@@ -3,10 +3,9 @@
 Scores free-text responses on a 5-point Likert scale by embedding similarity
 to anchor statements. No API key needed: embeddings run locally via fastembed.
 
-Run with uv and Python 3.11 or later:
-  uv run --no-project --python '>=3.11' --with fastembed==0.10.0 --with numpy python ssr_score.py responses.local.json
-  uv run --no-project --python '>=3.11' --with fastembed==0.10.0 --with numpy python ssr_score.py responses.local.json \
-      --anchors satisfaction_en --mode ensemble --out scores.local.json
+See SKILL.md for setup. In an environment with the listed dependencies:
+  python scripts/ssr_score.py responses.local.json
+  python scripts/ssr_score.py responses.local.json --anchors satisfaction_en --mode ensemble --out scores.local.json
 
 Input formats:
   A) lab format: {"concept": str, "prices": [lo, hi],

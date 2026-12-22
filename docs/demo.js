@@ -141,18 +141,17 @@ function drawControls(message = "") {
   el("stop").hidden = !active;
   el("unload").hidden = !ready || active;
   el("notice").textContent = message;
-  el("hint").textContent = custom || ready || empty
-    ? "各120文字まで。回答はこのページで計算し、外部に送りません。"
-    : "例文は通信不要です。「自由入力」で自分の回答を試せます。";
+  el("hint").textContent = custom || empty ? "各120文字まで。回答は端末内で計算します。" : "";
+  el("clear").textContent = draft ? "入力も消す" : "両方消す";
   el("waiting").textContent = invalid
-    ? "文字数を調整すると計算できます。"
+    ? "120文字以内にしてください。"
     : empty
-      ? "回答は1つだけでも計算できます。"
+      ? "回答は1つでも計算できます。"
       : active
-        ? "計算が終わると、ここに分布が表示されます。"
-        : "入力した回答はまだ計算していません。";
+        ? "計算中…"
+        : "計算後に分布を表示します。";
   el("swap").hidden = empty;
-  el("clear").hidden = fields.every((field) => !field.value);
+  el("clear").hidden = !draft && fields.every((field) => !field.value);
 }
 
 function closeModel(message = "") {
@@ -193,7 +192,7 @@ function choose(index, exponent = power()) {
 }
 function failure() {
   closeModel(
-    "読み込みまたは計算に失敗しました。通信環境と空きメモリを確認して再試行してください。例文はそのまま使えます。",
+    "計算できませんでした。通信と空きメモリを確認してください。例文は使えます。",
   );
 }
 function calculate() {
@@ -205,7 +204,7 @@ function calculate() {
     state.worker.postMessage({ type: "embed", texts: selected().filter(Boolean) });
   };
   waitTimer = setTimeout(
-    () => closeModel("時間がかかったため中止しました。通信環境を確認して再試行してください。"),
+    () => closeModel("時間切れです。通信環境を確認して再試行してください。"),
     240000,
   );
   try {
@@ -294,7 +293,6 @@ labels.forEach((label, i) => {
 });
 function editAnswers() {
   state.edited = selected().some(Boolean);
-  draft = null;
   changed();
 }
 
@@ -317,6 +315,7 @@ el("swap").onclick = () => {
 };
 function restore() {
   if (!draft) return;
+  if (state.pending) closeModel();
   fields.forEach((field, i) => (field.value = draft.values[i]));
   el("power").value = draft.power;
   state.level = draft.level;
@@ -331,6 +330,7 @@ function restore() {
 }
 
 function clearAnswers() {
+  draft = null;
   fields.forEach((field) => (field.value = ""));
   editAnswers();
   fields[0].focus();
@@ -361,3 +361,17 @@ window.addEventListener("pagehide", () => {
 });
 choose(location.hash === "#price" ? priceExample : 0);
 el("worksheet").hidden = false;
+
+function showMethod() {
+  const notes = el("method").closest("details");
+  notes.open = true;
+  notes.scrollIntoView({ block: "start" });
+}
+
+document.querySelector('a[href="#method"]').addEventListener("click", showMethod);
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#method") showMethod();
+});
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted && location.hash === "#method") requestAnimationFrame(showMethod);
+});

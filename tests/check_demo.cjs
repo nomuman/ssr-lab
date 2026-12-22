@@ -4,6 +4,44 @@ const { pathToFileURL } = require("node:url");
 const { chromium, webkit } = require("playwright");
 
 for (const engine of [chromium, webkit]) {
+  test(`${engine.name()} opens scoring notes on demand and labels draft deletion`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const url = pathToFileURL("docs/demo.html").href;
+    await page.goto(url);
+    const method = page.locator("#method");
+    assert.ok(await method.isHidden());
+    assert.equal(await page.locator("#hint").innerText(), "");
+    const answer = page.getByLabel("回答 A", { exact: true });
+    await answer.fill("月500円なら使います。");
+    assert.match(await page.locator("#network").innerText(), /163 MB/);
+    assert.match(await page.locator("#hint").innerText(), /端末内/);
+    await page.locator("#next").click();
+    assert.equal(await page.locator("#clear").innerText(), "入力も消す");
+    await answer.fill("例文を試しに編集");
+    await page.getByRole("button", { name: "入力に戻る" }).click({ timeout: 2000 });
+    assert.equal(await answer.inputValue(), "月500円なら使います。");
+    await page.getByRole("link", { name: "計算方法" }).press("Enter");
+    await method.waitFor({ timeout: 2500 });
+    await page.locator("#try-failure").click();
+    await page.locator("#restore").click();
+    assert.equal(await answer.inputValue(), "月500円なら使います。");
+    await page.locator("#prev").click();
+    await answer.fill("");
+    await page.getByLabel("回答 B", { exact: true }).fill("");
+    assert.ok(await page.locator("#restore").isVisible());
+    await page.locator("#clear").click();
+    assert.ok(await page.locator("#restore").isHidden());
+    await page.goto(url + "#method");
+    await page.reload();
+    await method.waitFor({ timeout: 2500 });
+    await page.waitForFunction(() => {
+      const rect = document.querySelector("#method").getBoundingClientRect();
+      return rect.top < innerHeight && rect.bottom > 0;
+    }, undefined, { timeout: 3000 });
+  });
+
   test(`${engine.name()} returns to an answer after browsing examples and forgets it on clear`, async (t) => {
     const browser = await engine.launch();
     t.after(() => browser.close());
