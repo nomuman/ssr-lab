@@ -2,23 +2,24 @@
 
 [![CI](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml) · [日本語](README.ja.md)
 
-“¥980 a month is too expensive, so I’ll pass.” In the [browser experiment](https://nomuman.github.io/ssr-lab/demo.html#price), the Japanese sentence scores **4.23 out of 5** on a purchase-intent scale. You can inspect the 30 reference sentences to see where the score comes from.
+“¥980 a month is too expensive, so I’ll pass.” The Japanese sentence scores **4.23 out of 5** for purchase intent. [Compare it with the reference sentences](https://nomuman.github.io/ssr-lab/demo.html#price).
 
-This repository tests one way to turn free text into five weighted ratings. It includes Japanese responses, scoring code, and experiments with the wording, model and price. The scores measure how closely an answer resembles a set of statements. We did not observe purchases.
+Why does a refusal score so high? These experiments vary the wording, model and price to see how they affect similarity scores for Japanese responses. We did not observe purchases.
 
 [Example and calculation](docs/introduction-article.md) · [Experiment log](REPORT.md) · [Review data and commands](validation/README.md)
 
 ## Try it
 
-Open [docs/demo.html](docs/demo.html) in a browser from a local checkout. Six pairs of example answers work offline. Choose **自由入力** to start with blank fields. You can enter one or two answers of up to 120 characters each. If you paste a longer answer, the editor keeps the full text and shows how many characters to cut. Loading the model for custom text is optional and fetches about 163 MB from jsDelivr and Hugging Face. The page computes embeddings in a browser worker. Only the numeric results go to the clipboard when you copy.
+Open [docs/demo.html](docs/demo.html) locally to compare six pairs of answers offline. Select a bar to inspect the six reference sentences for that rating.
 
-After switching to an example, choose **入力に戻る** to recover your answers, scores, exponent and selected reference group. Editing an answer, clearing both fields or leaving the page discards the temporary copy.
+- **自由入力** accepts one or two answers of up to 120 characters each. Calculating a new answer downloads about 163 MB from jsDelivr and Hugging Face on first use. The browser processes your answers locally. Copy exports only headings and numbers.
+- **入力に戻る** restores the last pair of answers and scores you edited before switching to an example. **入力も消す** or leaving the page clears the temporary copy.
 
-The demo uses quantized multilingual MiniLM. The Python experiments below use multilingual MPNet. Their scores can differ even for identical text.
+The demo uses quantized multilingual MiniLM. The Python experiments use multilingual MPNet. Their scores can differ for identical text.
 
 ## Run the Python experiments
 
-Use Python 3.11 or later and uv. The first scoring run downloads about 1.1 GB of model files.
+Use uv with Python 3.11 or later. To build the [patched version of Pillow](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9), install a C compiler and development headers for Python, JPEG and zlib. The first run downloads about 1.1 GB of model files.
 
 If your checkout uses Python 3.10, run `uv sync --locked --python 3.11` from the repository root. This replaces the project's virtual environment. Your data and the browser demo are unchanged.
 

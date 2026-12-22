@@ -28,10 +28,12 @@ Give each response a unique ID. For a lab dataset, the combination of persona an
 
 ## Run the scorer
 
-Run the included example from this skill directory with uv and Python 3.11 or later. The first run retrieves the Python dependencies and the multilingual MPNet model. The scorer computes embeddings locally. The agent you use to prepare the input may have its own data handling settings.
+Run the included example from this skill directory with uv and Python 3.11 or later. Install a C compiler and Python, JPEG and zlib headers to build Pillow. The first run retrieves the Python dependencies and the multilingual MPNet model. The scorer computes embeddings locally. The agent you use to prepare the input may have its own data handling settings.
 
 ```sh
-uv run --no-project --python '>=3.11' --with fastembed==0.10.0 --with numpy python scripts/ssr_score.py assets/example_responses.json \
+uv run --no-project --python '>=3.11' --with-requirements requirements.txt \
+  --config-settings-package pillow:jpeg2000=disable \
+  python scripts/ssr_score.py assets/example_responses.json \
   --anchors purchase_ja --mode ensemble --out scores.local.json
 ```
 

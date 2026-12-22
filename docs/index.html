@@ -43,21 +43,21 @@
     <main class="wrap landing" id="main">
       <section class="lead">
         <div>
-          <h1>「契約は見送ります」が<br /><em>4.23</em>になるとき</h1>
+          <h1>断ったのに<br /><em>4.23</em>点？</h1>
           <p>
-            「買わない」を1、「買いたい」を5としたとき、断りの文にも4点以上が付きました。2つの回答を30の基準文と照らし合わせて、点数の内訳を読めます。
+            1は「買わない」、5は「買いたい」。
           </p>
 
           <a href="demo.html#price" class="primary">この2文を比べる <span aria-hidden="true">→</span></a>
           <p class="small">
-            例文は6組。自分の回答を計算する場合だけ、約163 MBを読み込みます。
+            例文はオフライン対応。自由入力は初回約163 MB。
           </p>
         </div>
         <figure>
-          <figcaption>同じサービスの価格を変えた例</figcaption>
+          <figcaption>月額料金を変えた例</figcaption>
           <div class="a">
             <span class="mark">A</span>
-            <blockquote>月300円なら、今すぐ契約します。</blockquote>
+            <blockquote>月300円なら、<span>今すぐ</span>契約します。</blockquote>
             <strong>4.62</strong>
           </div>
           <div class="b">
@@ -65,17 +65,14 @@
             <blockquote>月980円なら高いので、契約は見送ります。</blockquote>
             <strong>4.23</strong>
           </div>
-          <p class="small">多言語 MiniLM で計算した分布の平均（1〜5、T = 10）</p>
+          <p class="small">多言語 MiniLM · T = 10</p>
         </figure>
       </section>
       <section class="method">
-        <h2>検証したこと</h2>
+        <h2>全文と要約で点は変わるか</h2>
         <div>
           <p>
-            架空の商品7件について言語モデルで152件の回答を作り、全文を使う場合と購入の意思を一文にまとめた場合を比べました。
-          </p>
-          <p>
-            比較の基準も言語モデルが付けた評価です。実際の購入率は測っていません。別の実験では、日本語と英語のレビューから星の数を推定しました。
+            架空の7商品について、言語モデルが作った152件の回答と評価で比較しました。実際の購入率は測っていません。
           </p>
           <a href="https://github.com/nomuman/ssr-lab/blob/master/README.ja.md">実験結果と再現手順を読む ↗</a>
         </div>

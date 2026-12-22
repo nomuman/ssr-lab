@@ -168,12 +168,6 @@ h1 {
   font-weight: 700;
   text-wrap: balance;
 }
-.intro p {
-  margin-top: 0.7rem;
-  color: var(--muted);
-  line-height: 1.85;
-  text-wrap: pretty;
-}
 h2 {
   font-weight: 680;
   font-size: 1.15rem;
@@ -205,7 +199,6 @@ h2 {
 .hint,
 .reading,
 #network,
-.detail-caption,
 #notice {
   font-size: 0.875rem;
   color: var(--muted);
@@ -233,7 +226,7 @@ select {
   }
 }
 .method div > a,
-#try-failure {
+.calculation a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -564,6 +557,21 @@ summary {
   cursor: pointer;
   list-style: none;
 }
+.calculation {
+  border-top: none;
+  margin-bottom: 3rem;
+}
+#worksheet[hidden] + .calculation {
+  border-top: 1px solid var(--rule);
+}
+.calculation .inside {
+  scroll-margin-top: 5rem;
+  line-height: 1.9;
+}
+.calculation p + p,
+.calculation a + p {
+  margin-top: 0.8rem;
+}
 summary::-webkit-details-marker {
   display: none;
 }
@@ -574,10 +582,6 @@ summary::before {
 }
 details[open] summary::before {
   content: "−";
-}
-.detail-caption {
-  float: right;
-  font-weight: 450;
 }
 .inside {
   max-width: 48rem;
@@ -700,7 +704,7 @@ tfoot td {
     padding-block: 2rem 4rem;
   }
   .intro {
-    padding-block: 1.65rem;
+    padding-block: 1.1rem;
   }
   .metrics strong {
     font-size: 2.7rem;
@@ -726,7 +730,6 @@ tfoot td {
   .hint,
   .small,
   .reading,
-  .detail-caption,
   #network,
   #notice {
     font-size: 0.8rem;
@@ -737,9 +740,6 @@ tfoot td {
   }
   .wordmark svg {
     width: 1.86rem;
-  }
-  .intro p {
-    font-size: 0.94rem;
   }
   .editor {
     padding: 1rem 0 1.2rem;
@@ -848,9 +848,6 @@ tfoot td {
     gap: 0.65rem;
   }
   .top nav a,
-  .detail-caption {
-    font-size: 0.75rem;
-  }
   .wordmark {
     font-size: 1.18rem;
   }
@@ -927,8 +924,12 @@ tfoot td {
   border-bottom: 1px solid #b5b9bf;
 }
 .lead blockquote {
+  text-wrap: balance;
   margin: 0;
   line-height: 1.85;
+}
+.lead blockquote span {
+  white-space: nowrap;
 }
 .lead strong {
   line-height: 1.05;
