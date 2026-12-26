@@ -10,7 +10,7 @@ Why does a refusal score so high? These experiments vary the wording, model and 
 
 ## Try it
 
-Open [docs/demo.html](docs/demo.html) locally to compare six pairs of answers offline. Select a bar to inspect the six reference sentences for that rating.
+Open [docs/demo.html](docs/demo.html) locally to compare six pairs of answers offline. Select a bar to inspect the six reference sentences for that rating. For the ¥980 refusal, compare the closest single sentence with the highest six-sentence average.
 
 - **自由入力** accepts one or two answers of up to 120 characters each. Calculating a new answer downloads about 163 MB from jsDelivr and Hugging Face on first use. The browser processes your answers locally. Copy exports only headings and numbers.
 - **入力に戻る** restores the last pair of answers and scores you edited before switching to an example. **入力も消す** or leaving the page clears the temporary copy.
@@ -56,7 +56,7 @@ The experiments adapt [Semantic Similarity Rating by Maier et al.](https://arxiv
 2. At each level, take the mean cosine similarity, floor it at 0.01 and raise it to a power T (default 10).
 3. Normalize the five weights to sum to 1. Multiply each weight by its level and add the products.
 
-A higher T puts more weight on the closest levels. For the opening example, the strongest match is level 4 even though the answer declines the offer.
+A higher T puts more weight on the closest levels. For the opening example, level 4 has the highest average similarity even though the answer declines the offer.
 
 ## Data and results
 

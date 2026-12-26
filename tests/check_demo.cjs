@@ -4,6 +4,28 @@ const { pathToFileURL } = require("node:url");
 const { chromium, webkit } = require("playwright");
 
 for (const engine of [chromium, webkit]) {
+  test(`${engine.name()} compares a single match with the best six-sentence mean`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ offline: true, viewport: { width: 320, height: 720 } });
+    await page.goto(pathToFileURL("docs/demo.html").href + "#price");
+    await page.locator("#bars button").nth(3).click();
+    const compare = page.locator("#comparisons");
+    await compare.getByRole("button", { name: /回答 B、最も近い1文、段階 2/ }).press("Enter");
+    assert.match(await page.locator("#level-name").innerText(), /段階 2/);
+    assert.match(await page.locator("td.b.closest").textContent(), /^0\.493/);
+    const average = Number(await page.locator("tfoot .b").innerText());
+    await compare.getByRole("button", { name: /回答 B、6文の平均が最大、段階 4/ }).click();
+    assert.match(await page.locator("#level-name").innerText(), /段階 4/);
+    assert.ok(Number(await page.locator("tfoot .b").innerText()) > average);
+    assert.equal(await page.locator("#metric-b strong").innerText(), "4.23");
+    await page.locator("#swap").click();
+    assert.match(await compare.innerText(), /^A/);
+    await page.locator("#a").fill("");
+    assert.equal(await compare.innerText(), "");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  });
+
   test(`${engine.name()} fits both scores and their difference with large text`, async (t) => {
     const browser = await engine.launch();
     t.after(() => browser.close());
