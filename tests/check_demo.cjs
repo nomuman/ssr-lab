@@ -204,3 +204,34 @@ for (const engine of [chromium, webkit]) {
     assert.equal(page.url(), url);
   });
 }
+
+for (const engine of [chromium, webkit]) {
+  test(`${engine.name()} demonstrates a reversal without altering the original scores`, async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ offline: true, viewport: { width: 320, height: 700 } });
+    page.setDefaultTimeout(4500);
+    await page.goto(pathToFileURL("docs/demo.html").href + "#flip");
+    const audit = page.locator("#flip");
+    await audit.locator("select").waitFor();
+    const after = page.locator("#probe-gap");
+    assert.equal(await audit.locator("option").count(), 30);
+    assert.match(await after.innerText(), /−0\.219/);
+    const initial = await page.locator("#difference strong").innerText();
+    await audit.locator("select").selectOption({ index: 29 });
+    assert.equal(await page.locator("#difference strong").innerText(), initial);
+    await audit.getByRole("button", { name: "English" }).press("Enter");
+    await page.locator("#swap").click();
+    assert.match(await after.innerText(), /\+0\.219/);
+    const omitted = await audit.locator("select").inputValue();
+    await page.locator("#power").press("Home");
+    assert.equal(await audit.locator("select").inputValue(), omitted);
+    assert.doesNotMatch(await after.innerText(), /0\.219/);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.locator("#a").fill("");
+    assert.ok(await audit.isHidden());
+    assert.equal(await audit.locator("option").count(), 0);
+    assert.ok(await page.locator("#metric-b").isVisible());
+  });
+}

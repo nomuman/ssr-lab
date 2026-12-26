@@ -109,7 +109,74 @@ function resetCopy() {
   el("copy-status").textContent = "";
 }
 
-function render() {
+let englishProbe = false;
+function showProbe(preserve = false) {
+  const probe = el("flip");
+  const select = el("probe-select");
+  const previous = select.value;
+  select.replaceChildren();
+  const [left, right] = state.results;
+  probe.hidden = !left || !right;
+  if (probe.hidden) {
+    select.onchange = null;
+    for (const id of ["probe-context", "probe-count", "probe-gap", "probe-pair", "probe-sentence"]) el(id).textContent = "";
+    return;
+  }
+  const en = englishProbe;
+  const delta = (n) => {
+    if (Math.abs(n) <= 1e-10) return "0.000";
+    const sign = n > 0 ? "+" : "−";
+    return sign + (Math.abs(n) < 0.001 ? "<0.001" : Math.abs(n).toFixed(3));
+  };
+  const sample = examples[flipExample].answers;
+  const [a, b] = selected();
+  const match = a === sample[0].text && b === sample[1].text;
+  el("probe-context").hidden = !match;
+  el("probe-context").textContent = !match ? "" : en
+    ? "A would try it for free. B would pay ¥500 per month. Can their scores trade places without changing either answer?"
+    : "A は「無料なら」、B は「毎月500円でも」。回答を変えずに、点数の順番は入れ替わるでしょうか。";
+  const gap = right.mean - left.mean;
+  const trials = SSR.omitOne(...state.answers, power());
+  const flips = trials.filter((row) => row.flips).length;
+  const byImpact = [...trials].sort((a, b) =>
+    Number(b.flips) - Number(a.flips) || Math.abs(b.gap - gap) - Math.abs(a.gap - gap),
+  );
+  probe.querySelector(".inside").lang = en ? "en" : "ja";
+  el("probe-language").textContent = en ? "日本語" : "English";
+  el("probe-count").textContent = en
+    ? `${flips} of 30 omissions reverse the order. T = ${power()}`
+    : `30通りのうち${flips}通りで逆転　T = ${power()}`;
+  el("probe-label").textContent = en ? "Leave one sentence out of both scores" : "両方の採点から抜く基準文";
+  el("probe-note").textContent = en
+    ? "Only the affected level uses five sentences instead of six. Reversals come first, then larger changes in the gap. Ties within 1e−10 do not count. The chart and copy still use all 30. This tests sensitivity, not purchase likelihood."
+    : "この段階だけ残り5文で平均します。逆転した例を先に、差の動きが大きい順に表示。差の絶対値が1e−10以下の同点は逆転に含めません。グラフとコピーは全30文のままです。購入率を示すものではありません。";
+  for (const { index, gap, flips } of byImpact) {
+    const level = Math.floor(index / 6) + 1;
+    const id = en ? `Level ${level} #${index % 6 + 1}` : `段階${level}・${index % 6 + 1}文目`;
+    const tag = flips ? (en ? "Flip" : "逆転") : "";
+    select.add(new Option(`${id}   ${delta(gap)}  ${tag}`, String(index)));
+  }
+  if (preserve) select.value = previous;
+  select.onchange = () => {
+    const row = trials[Number(select.value)];
+    const sentence = el("probe-sentence");
+    sentence.textContent = anchors[row.index];
+    if (en && anchors[row.index] === "考えられません。使う場面が思いつきません。") {
+      const gloss = node("p", "I can’t see myself using it. I can’t think of a situation where I would.");
+      gloss.lang = "en";
+      sentence.append(gloss);
+    }
+    el("probe-gap").textContent = "B − A　" + delta(gap) + " → " + delta(row.gap);
+    el("probe-pair").textContent = (en ? "Without it" : "除外後") + `　A ${row.a.toFixed(3)}　B ${row.b.toFixed(3)}`;
+  };
+  select.onchange();
+}
+el("probe-language").onclick = () => {
+  englishProbe = !englishProbe;
+  showProbe(true);
+};
+
+function render(keepProbe = false) {
   resetCopy();
   el("exponent").value = power();
   el("reset").disabled = power() === 10;
@@ -123,6 +190,7 @@ function render() {
   el("price-note").hidden = !hasData || !selected().includes(refusal);
   state.results = state.answers.map((sims) => (sims ? SSR.score(sims, power()) : null));
   compareLevels();
+  showProbe(keepProbe);
   const [left, right] = state.results;
   const spoken = [];
   fields.forEach((field, i) => {
@@ -380,10 +448,10 @@ el("back-to-chart").onclick = () => {
   el("chart-title").scrollIntoView({ block: "start" });
 };
 el("copy").onclick = copyNumbers;
-el("power").oninput = render;
+el("power").oninput = () => render(true);
 el("reset").onclick = () => {
   el("power").value = 10;
-  render();
+  render(true);
 };
 el("detail").ontoggle = () => pressLevel(state.level);
 el("run").onclick = calculate;
@@ -395,7 +463,9 @@ window.addEventListener("pagehide", () => {
   draft = null;
   closeModel();
 });
-choose(location.hash === "#price" ? priceExample : 0);
+const flipExample = examples.findIndex(({ title }) => title === "支払う条件");
+choose(location.hash === "#flip" ? flipExample : location.hash === "#price" ? priceExample : 0);
+if (location.hash === "#flip") el("flip").open = true;
 el("worksheet").hidden = false;
 
 function showMethod() {

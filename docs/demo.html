@@ -161,6 +161,22 @@
           <button id="reset">Tを戻す</button>
           <p id="power-info" class="small">Tを上げると近い段階に偏ります。</p>
         </div>
+        <details id="flip">
+          <summary>基準文を1つ抜くと、順位は変わる？ <span lang="en">A/B</span></summary>
+          <div class="inside">
+            <button id="probe-language" type="button">English</button>
+            <p id="probe-context"></p>
+            <strong id="probe-count"></strong>
+            <label for="probe-select" id="probe-label"></label>
+            <select id="probe-select"></select>
+            <blockquote id="probe-sentence" lang="ja"></blockquote>
+            <div role="status" aria-atomic="true">
+              <p id="probe-gap"></p>
+              <p id="probe-pair"></p>
+            </div>
+            <p class="small" id="probe-note"></p>
+          </div>
+        </details>
         <details id="detail">
           <summary>基準文と類似度</summary>
           <div class="inside">

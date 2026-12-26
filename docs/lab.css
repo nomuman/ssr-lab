@@ -1137,3 +1137,38 @@ tfoot td {
     text-wrap: balance;
   }
 }
+
+#flip {
+  border-bottom: 0;
+  overflow-wrap: anywhere;
+}
+#flip .inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+#probe-language {
+  justify-self: start;
+  padding-inline: 0;
+  color: var(--blue);
+  text-decoration: underline;
+}
+#probe-select {
+  width: 100%;
+  max-width: 22rem;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--muted);
+  padding: 0.4rem;
+}
+#probe-sentence {
+  margin: 0;
+  padding: 0.9rem;
+  border-left: 3px solid var(--blue);
+  background: var(--wash);
+  font-family: var(--serif);
+}
+#probe-gap {
+  font-weight: 680;
+  font-size: 1.14rem;
+}

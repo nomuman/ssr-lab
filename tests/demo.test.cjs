@@ -94,3 +94,33 @@ test("switch from a pair to one answer without assigning B to A", () => {
   assert.deepEqual(forAnswers(anchors, ["A", ""], [x]), [x, null]);
   assert.throws(() => forAnswers(anchors, ["A", "B"], [x]));
 });
+
+test("remove the same sentence from both answers, retaining equal level weights before raising", () => {
+  const { omitOne } = require("../docs/score.js");
+  const { examples } = require("../docs/examples.js");
+  const [a, b] = examples[1].answers.map(({ sims }) => sims);
+  const original = JSON.stringify([a, b]);
+  for (const exponent of [1, 10, 30]) {
+    const rows = omitOne(a, b, exponent);
+    const swapped = omitOne(b, a, exponent);
+    assert.equal(rows.length, 30);
+    for (const [index, row] of rows.entries()) {
+      const reference = (sims) => {
+        const weights = Array.from({ length: 5 }, (_, level) => {
+          const bucket = sims.filter((_, j) => Math.floor(j / 6) === level && j !== index);
+          return Math.max(0.01, bucket.reduce((sum, x) => sum + x, 0) / bucket.length) ** exponent;
+        });
+        return weights.reduce((sum, x, j) => sum + x * (j + 1), 0) / weights.reduce((x, y) => x + y);
+      };
+      close(row.a, reference(a));
+      close(row.b, reference(b));
+      close(row.gap, -swapped[index].gap);
+      assert.equal(row.flips, swapped[index].flips);
+    }
+  }
+  assert.equal(JSON.stringify([a, b]), original);
+  assert.ok(omitOne(a, b, 10).some((r) => r.flips));
+  assert.ok(omitOne(a, a, 10).every((r) => r.gap === 0 && !r.flips));
+  assert.throws(() => omitOne(a, [], 10));
+  assert.throws(() => omitOne(a, b, -1));
+});
