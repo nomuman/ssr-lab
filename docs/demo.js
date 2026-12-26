@@ -290,7 +290,7 @@ function closeModel(message = "") {
   state.pending = false;
   drawControls(message);
 }
-function changed() {
+function changed(keepProbe = false) {
   if (state.pending) closeModel();
   const texts = selected();
   const index = examples.findIndex(({ answers }) => answers.every(({ text }, i) => text === texts[i]));
@@ -298,7 +298,7 @@ function changed() {
   if (index >= 0) state.last = index;
   const missing = texts.some(hasOwnText) || fields.some(overLimit);
   state.answers = texts.map((text) => (missing ? null : (lookup.get(text) ?? null)));
-  render();
+  render(keepProbe);
   drawControls();
 }
 function choose(index, exponent = power()) {
@@ -437,9 +437,9 @@ el("swap").onclick = () => {
   [a.value, b.value] = [b.value, a.value];
   if (!state.pending && state.answers.some(Boolean) && selected().some(hasOwnText)) {
     state.answers.reverse();
-    render();
+    render(true);
     drawControls();
-  } else changed();
+  } else changed(true);
 };
 function restore() {
   if (!draft) return;
