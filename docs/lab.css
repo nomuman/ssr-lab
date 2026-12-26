@@ -1,3 +1,10 @@
+@import "line-seed-jp.css";
+
+html, button, input, select, optgroup, option, textarea, pre, code, kbd, samp, svg text {
+  font-family: "LINE Seed JP";
+}
+input::file-selector-button { font: inherit; }
+
 :root {
   --paper: #faf9f5;
   --ink: #19202a;
@@ -6,9 +13,7 @@
   --blue: #2549be;
   --red: #b93817;
   --wash: #f1f1eb;
-  --serif: "Iowan Old Style", "Hiragino Mincho ProN", "Yu Mincho", serif;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  font-family: "LINE Seed JP";
   color: var(--ink);
   background: var(--paper);
   font-variant-numeric: tabular-nums;
@@ -137,11 +142,7 @@ button:enabled:active {
   text-decoration: none;
 }
 .wordmark {
-  font:
-    750 1.6rem/1 -apple-system,
-    BlinkMacSystemFont,
-    system-ui,
-    sans-serif;
+  font: 750 1.6rem/1 "LINE Seed JP";
   letter-spacing: -0.05em;
   min-height: 44px;
 }
@@ -165,7 +166,7 @@ button:enabled:active {
   padding-block: clamp(1.8rem, 4vw, 3rem) clamp(1.6rem, 3.2vw, 2.45rem);
 }
 h1 {
-  font-family: var(--serif);
+  font-family: "LINE Seed JP";
   font-size: clamp(1.9rem, 4.4vw, 3rem);
   letter-spacing: 0.015em;
   line-height: 1.35;
@@ -256,7 +257,7 @@ select {
   --series: var(--red);
 }
 .mark {
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: "LINE Seed JP";
   font-size: 0.94rem;
   font-weight: 700;
   color: white;
@@ -403,7 +404,7 @@ button.primary:enabled:hover {
   gap: 0.64rem;
 }
 .metrics strong {
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: "LINE Seed JP";
   font-size: clamp(2.35rem, 4vw, 3.45rem);
   font-weight: 560;
   color: var(--series);
@@ -1052,7 +1053,7 @@ tfoot td {
   font-style: normal;
   color: var(--red);
   font-size: 1.12em;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "LINE Seed JP";
 }
 .lead p {
   max-width: 30rem;
@@ -1089,11 +1090,7 @@ tfoot td {
 .lead strong {
   line-height: 1.05;
   color: var(--series);
-  font:
-    580 2rem/1.05 "Helvetica Neue",
-    Helvetica,
-    Arial,
-    sans-serif;
+  font: 580 2rem/1.05 "LINE Seed JP";
 }
 @media (max-width: 56rem) {
   .lead {
@@ -1166,7 +1163,7 @@ tfoot td {
   padding: 0.9rem;
   border-left: 3px solid var(--blue);
   background: var(--wash);
-  font-family: var(--serif);
+  font-family: "LINE Seed JP";
 }
 #probe-gap {
   font-weight: 680;
