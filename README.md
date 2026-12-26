@@ -12,6 +12,8 @@ Why does a refusal score so high? These experiments vary the wording, model and 
 
 Open [docs/demo.html](docs/demo.html) locally to compare six pairs of answers offline. Select a bar to inspect the six reference sentences for that rating. For the ¥980 refusal, compare the closest single sentence with the highest six-sentence average.
 
+[Flip a ranking without changing either answer](https://nomuman.github.io/ssr-lab/demo.html#flip). A would try it for free. B would pay ¥500 a month. Select English to see which one of the 30 sentences reverses their ranking when removed from both scores at T = 10. The gap moves from +0.256 to −0.219. This is a sensitivity check. The chart and copied scores still use all 30 sentences.
+
 - **自由入力** accepts one or two answers of up to 120 characters each. Calculating a new answer downloads about 163 MB from jsDelivr and Hugging Face on first use. The browser processes your answers locally. Copy exports only headings and numbers.
 - **入力に戻る** restores the last pair of answers and scores you edited before switching to an example. **入力も消す** or leaving the page clears the temporary copy.
 

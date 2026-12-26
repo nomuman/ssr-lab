@@ -28,12 +28,37 @@ const SSR = (() => {
       { length: 5 },
       (_, i) => similarities.slice(i * 6, i * 6 + 6).reduce((a, b) => a + b, 0) / 6,
     );
+    const closest = similarities.indexOf(Math.max(...similarities));
+    return { ...aggregate(averages, exponent), averages, closest };
+  }
+
+  function aggregate(averages, exponent) {
     const raised = averages.map((n) => Math.max(n, 0.01) ** exponent);
     const total = raised.reduce((a, b) => a + b, 0);
     const weights = raised.map((n) => n / total);
     const mean = weights.reduce((sum, value, i) => sum + (i + 1) * value, 0);
-    const closest = similarities.indexOf(Math.max(...similarities));
-    return { weights, mean, averages, closest };
+    return { weights, mean };
+  }
+
+  function omitOne(left, right, exponent = 10) {
+    const originalA = score(left, exponent);
+    const originalB = score(right, exponent);
+    const originalGap = originalB.mean - originalA.mean;
+    function trial(sims, result, index) {
+      const level = Math.floor(index / 6);
+      const start = level * 6;
+      const retained = sims.slice(start, start + 6).filter((_, j) => start + j !== index);
+      const averages = result.averages.slice();
+      averages[level] = retained.reduce((sum, v) => sum + v, 0) / retained.length;
+      return aggregate(averages, exponent).mean;
+    }
+    return Array.from({ length: 30 }, (_, index) => {
+      const a = trial(left, originalA, index);
+      const b = trial(right, originalB, index);
+      const gap = b - a;
+      const flips = Math.abs(originalGap) > 1e-10 && Math.abs(gap) > 1e-10 && originalGap * gap < 0;
+      return { index, a, b, gap, flips };
+    });
   }
 
   function distribute(weights) {
@@ -44,7 +69,7 @@ const SSR = (() => {
     for (const { i } of order.slice(0, missing)) tenths[i]++;
     return tenths.map((n) => n / 10);
   }
-  return { score, similarities, forAnswers, distribute };
+  return { score, omitOne, similarities, forAnswers, distribute };
 })();
 
 if (typeof module !== "undefined") module.exports = SSR;
