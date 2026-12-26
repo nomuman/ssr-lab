@@ -34,7 +34,14 @@ function pressLevel(level, scroll = false) {
     const th = node("th", anchors[i]);
     th.scope = "row";
     row.append(th);
-    state.answers.forEach((sims, k) => row.append(node("td", sims ? sims[i].toFixed(3) : "—", fields[k].id)));
+    state.answers.forEach((sims, k) => {
+      const cell = node("td", sims ? sims[i].toFixed(3) : "—", fields[k].id);
+      if (sims && sims[i] === sims[state.results[k].closest]) {
+        cell.classList.add("closest");
+        cell.append(node("span", "（30文中の最高値）", "sr"));
+      }
+      row.append(cell);
+    });
     return row;
   });
   document.querySelector("tbody").replaceChildren(...rows);
@@ -47,6 +54,31 @@ function pressLevel(level, scroll = false) {
     el("detail").scrollIntoView({ block: "start" });
   }
 }
+function compareLevels() {
+  const comparisons = el("comparisons");
+  comparisons.replaceChildren();
+  state.results.forEach((result, k) => {
+    if (!result) return;
+    const { closest, averages } = result;
+    const similarities = state.answers[k];
+    if (similarities.lastIndexOf(similarities[closest]) !== closest) return;
+    const single = Math.floor(closest / 6);
+    const best = Math.max(...averages);
+    const mean = averages.indexOf(best);
+    if (averages[single] === best || averages.lastIndexOf(best) !== mean) return;
+    const answer = fields[k].id.toUpperCase();
+    const row = node("div");
+    row.append(node("strong", answer, fields[k].id));
+    for (const [title, level] of [["最も近い1文", single], ["6文の平均が最大", mean]]) {
+      const button = node("button", title + " → " + (level + 1));
+      button.setAttribute("aria-label", "回答 " + answer + "、" + title + "、段階 " + (level + 1));
+      button.onclick = () => pressLevel(level);
+      row.append(button);
+    }
+    comparisons.append(row);
+  });
+}
+
 function makeBar(level) {
   const button = node("button");
   const description = ["段階 " + (level + 1) + " " + labels[level]];
@@ -90,6 +122,7 @@ function render() {
   const refusal = examples[priceExample].answers[1].text;
   el("price-note").hidden = !hasData || !selected().includes(refusal);
   state.results = state.answers.map((sims) => (sims ? SSR.score(sims, power()) : null));
+  compareLevels();
   const [left, right] = state.results;
   const spoken = [];
   fields.forEach((field, i) => {

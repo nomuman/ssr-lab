@@ -615,6 +615,25 @@ details[open] summary::before {
   color: white;
   background: var(--blue);
 }
+#comparisons > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+}
+#comparisons strong {
+  color: var(--series);
+}
+#comparisons button {
+  padding-inline: 0.18rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+td.closest {
+  font-weight: 700;
+  text-decoration: underline double;
+  text-underline-offset: 0.22em;
+}
 #level-name {
   font-weight: 600;
   margin: 0.8rem 0;
