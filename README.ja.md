@@ -1,5 +1,7 @@
 # ssr-lab
 
+[逆転が消える境目を探す](https://nomuman.github.io/ssr-lab/demo.html#flip)。抜く一文を固定し、T を1から30まで変えた結果を比較します。いちばん近い別の判定へ移動できます。元か除外後のどちらかが同点のときは別に数えます。
+
 [![CI](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml) ・ [English](README.md)
 
 「月980円なら高いので、契約は見送ります。」を採点すると、購入意向は5点満点で **4.23点** でした。[デモで基準文を見る](https://nomuman.github.io/ssr-lab/demo.html#price)

@@ -61,6 +61,18 @@ const SSR = (() => {
     });
   }
 
+  // A sweep over the slider's actual settings. Count ties separately.
+  function sensitivity(left, right, index) {
+    if (!Number.isInteger(index) || index < 0 || index >= 30) throw Error("Invalid sentence");
+    return Array.from({ length: 30 }, (_, offset) => {
+      const t = offset + 1;
+      const gap = score(right, t).mean - score(left, t).mean;
+      const trial = omitOne(left, right, t)[index];
+      const tied = Math.abs(gap) <= 1e-10 || Math.abs(trial.gap) <= 1e-10;
+      return { t, result: tied ? "tie" : trial.flips ? "flip" : "same" };
+    });
+  }
+
   function distribute(weights) {
     const order = weights.map((weight, i) => ({ i, remainder: (weight * 1000) % 1 }));
     const tenths = weights.map((w) => Math.floor(w * 1000));
@@ -69,7 +81,7 @@ const SSR = (() => {
     for (const { i } of order.slice(0, missing)) tenths[i]++;
     return tenths.map((n) => n / 10);
   }
-  return { score, omitOne, similarities, forAnswers, distribute };
+  return { score, omitOne, sensitivity, similarities, forAnswers, distribute };
 })();
 
 if (typeof module !== "undefined") module.exports = SSR;

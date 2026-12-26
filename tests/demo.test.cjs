@@ -124,3 +124,18 @@ test("remove the same sentence from both answers, retaining equal level weights 
   assert.throws(() => omitOne(a, [], 10));
   assert.throws(() => omitOne(a, b, -1));
 });
+
+test("a fixed omission is checked at every integer exponent and ties never flip", () => {
+  const { sensitivity } = require("../docs/score.js");
+  const a = perLevel(.4, .2, .3, .2, .4);
+  const b = a.slice();
+  b[0] = .3;
+  assert.ok(sensitivity(a, b, 0).every(s => s.result === "tie"));
+  assert.ok(sensitivity(a, a, 20).every(s => s.result === "tie"));
+  b[24] = .8;
+  const rows = sensitivity(a, b, 0);
+  assert.deepEqual(rows.map(s => s.t), Array.from({ length: 30 }, (_, i) => i + 1));
+  assert.ok(rows.every(s => s.result === "same"));
+  assert.deepEqual(rows, sensitivity(b, a, 0));
+  assert.throws(() => sensitivity(a, b, 30));
+});

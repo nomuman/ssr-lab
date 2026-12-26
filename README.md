@@ -1,5 +1,7 @@
 # ssr-lab
 
+[Find the nearest counterexample](https://nomuman.github.io/ssr-lab/demo.html#flip). Keep one omission fixed and try all 30 integer T settings. Jump to the nearest setting that changes the verdict. A tie in either ranking counts separately.
+
 [![CI](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nomuman/ssr-lab/actions/workflows/ci.yml) · [日本語](README.ja.md)
 
 “¥980 a month is too expensive, so I’ll pass.” The Japanese sentence scores **4.23 out of 5** for purchase intent. [Compare it with the reference sentences](https://nomuman.github.io/ssr-lab/demo.html#price).
