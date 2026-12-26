@@ -119,6 +119,9 @@ function showProbe(preserve = false) {
   probe.hidden = !left || !right;
   if (probe.hidden) {
     select.onchange = null;
+    el("sweep").textContent = "";
+    el("witness").onclick = null;
+    el("witness").hidden = true;
     for (const id of ["probe-context", "probe-count", "probe-gap", "probe-pair", "probe-sentence"]) el(id).textContent = "";
     return;
   }
@@ -159,6 +162,27 @@ function showProbe(preserve = false) {
   if (preserve) select.value = previous;
   select.onchange = () => {
     const row = trials[Number(select.value)];
+    const sweep = SSR.sensitivity(...state.answers, row.index);
+    const counts = { flip: 0, same: 0, tie: 0 };
+    for (const { result } of sweep) counts[result]++;
+    el("sweep").textContent = en
+      ? `Same omission across T = 1–30 · ${counts.flip} reversals, ${counts.same} unchanged, ${counts.tie} ties before or after.`
+      : `同じ一文を抜いて T を1〜30まで変えると、逆転${counts.flip}通り、順序維持${counts.same}通り、除外前か後に同点${counts.tie}通り。`;
+    const current = sweep[power() - 1].result;
+    const other = sweep.filter(({ result }) => result !== current)
+      .sort((a, b) => Math.abs(a.t - power()) - Math.abs(b.t - power()))[0];
+    const jump = el("witness");
+    jump.hidden = !other;
+    jump.onclick = null;
+    if (other) {
+      const labels = en ? { flip: "Reversal", same: "Same order", tie: "Tie" }
+        : { flip: "逆転", same: "順序維持", tie: "同点" };
+      jump.textContent = labels[other.result] + " → T = " + other.t;
+      jump.onclick = () => {
+        el("power").value = other.t;
+        render(true);
+      };
+    }
     const sentence = el("probe-sentence");
     sentence.textContent = anchors[row.index];
     if (en && anchors[row.index] === "考えられません。使う場面が思いつきません。") {

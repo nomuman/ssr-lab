@@ -217,6 +217,13 @@ for (const engine of [chromium, webkit]) {
     const after = page.locator("#probe-gap");
     assert.equal(await audit.locator("option").count(), 30);
     assert.match(await after.innerText(), /−0\.219/);
+    const witness = page.locator("#witness");
+    const original = await audit.locator("select").inputValue();
+    assert.match(await page.locator("#sweep").textContent(), /逆転/);
+    await witness.press("Enter");
+    assert.notEqual(await page.locator("#power").inputValue(), "10");
+    assert.equal(await audit.locator("select").inputValue(), original);
+    await page.locator("#reset").click();
     const initial = await page.locator("#difference strong").innerText();
     await audit.locator("select").selectOption({ index: 29 });
     assert.equal(await page.locator("#difference strong").innerText(), initial);
